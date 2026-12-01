@@ -175,7 +175,7 @@ window.renderStudy = function(){
   // 실전 모의고사
   const m = S.prefs.mock;
   if (A().ENG) $('#examCard').innerHTML = `<div class="card-head"><span class="eyebrow">${icon('clock')}실전 모의고사</span></div>
-    <p class="muted small mb12">실제 수능 영어 한 회분의 읽기 문항(18~45번)을 그대로 풀어요. 듣기는 음성이 없어 빼고, 시간은 읽기에 맞춰 45분이에요.</p>
+    <p class="muted small mb12">실제 수능 · 모의평가 영어 한 회분의 읽기 문항(18~45번)을 그대로 풀어요. 듣기는 음성이 없어 빼고, 시간은 읽기에 맞춰 45분이에요.</p>
     <div class="opt"><div class="opt-k">출제 범위</div><div class="seg seg-full"><button data-act="m-scope" data-v="new" class="${m.scope === 'new' ? 'on' : ''}">2015학년도 이후</button><button data-act="m-scope" data-v="all" class="${m.scope === 'all' ? 'on' : ''}">A · B형 포함 전체</button></div></div>
     <ul class="exam-facts"><li>${icon('clock')}45분 · 시간이 끝나면 자동으로 제출돼요</li><li>${icon('check')}읽기 28문항 · 맞힌 배점으로 채점</li><li>${icon('repeat')}풀 때마다 다른 회차가 나와요</li></ul>
     <div class="card-foot"><span></span><button class="btn btn-primary btn-lg" data-act="m-start">${icon('play')}시험 시작</button></div>`;
@@ -233,10 +233,10 @@ document.addEventListener('click', e => {
     }
     case 'm-start': {
       if (A().ENG) {
-        const papers = [...new Set(A().Q.filter(q => m.scope === 'all' || q.year >= 2014).map(q => q.year + '-' + q.type))];
-        const [y, t] = papers[Math.floor(Math.random() * papers.length)].split('-').map(Number);
-        const qs = A().Q.filter(q => q.year === y && q.type === t && !A().isListen(q)).sort((a, b) => a.num - b.num);
-        return start('exam', `실전 모의고사 · ${y + 1}학년도 수능 ${A().TYPE_NAME[t]} 읽기`, qs, 45 * 60);
+        const papers = [...new Set(A().Q.filter(q => m.scope === 'all' || q.year >= 2014).map(q => q.year + '-' + q.exam + '-' + q.type))];
+        const [y, ex, t] = papers[Math.floor(Math.random() * papers.length)].split('-').map(Number);
+        const qs = A().Q.filter(q => q.year === y && q.exam === ex && q.type === t && !A().isListen(q)).sort((a, b) => a.num - b.num);
+        return start('exam', `실전 모의고사 · ${y + 1}학년도 ${A().EXAM_FULL[ex]} ${A().TYPE_NAME[t]} 읽기`, qs, 45 * 60);
       }
       if (A().KOR) {
         const { qs, paper, types } = buildKorMock(m.elective, m.scope);

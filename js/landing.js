@@ -1,7 +1,7 @@
 /* 기출각 · 처음 화면 (과목 고르기) */
 (function(){
   'use strict';
-  var COUNTS = {kor: '2,493', eng: '675', math: '3,024'};
+  var COUNTS = {kor: '2,493', eng: '2,025', math: '3,024'};
   document.querySelectorAll('[data-count]').forEach(function(el){
     el.innerHTML = '<b>' + COUNTS[el.dataset.count] + '</b>문항';
   });
