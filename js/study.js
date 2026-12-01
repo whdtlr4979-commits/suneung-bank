@@ -377,7 +377,7 @@ function showResult(h, fromHistory){
       <div class="r-txt"><h2>${msg}</h2><p class="muted">${h.n}문항 중 ${h.correct}문항 정답 · 정답률 ${pct}% · ${fmtTime(h.sec)}${h.mode === 'exam' ? '' : ` · ${h.score}/${h.total}점`}</p>
         <div class="row gap8 wrap mt12">
           ${wrong.length ? `<button class="btn btn-primary" data-r="retry">${icon('repeat')}틀린 ${wrong.length}문제 다시 풀기</button>` : ''}
-          <button class="btn btn-secondary" data-r="basket">${icon('doc')}시험지로 만들기</button>
+          <button class="btn btn-secondary t-only" data-r="basket">${icon('doc')}시험지로 만들기</button>
           <button class="btn btn-ghost" data-r="close">닫기</button>
         </div></div>
     </div>

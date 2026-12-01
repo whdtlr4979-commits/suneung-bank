@@ -11,6 +11,7 @@
   var isLine = /\bLine\//i.test(ua);
   var isOtherInApp = /NAVER\(inapp|Instagram|FBAN|FBAV|everytimeApp|DaumApps|SamsungBrowser\/[^ ]+ \(inapp|; wv\)/i.test(ua) && !isKakao && !isLine;
   if (!isKakao && !isLine && !isOtherInApp) return;
+  window.__INAPP = true;
 
   var url = location.href;
   var KEY = 'qbank.inapp.tried';

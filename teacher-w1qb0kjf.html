@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>기출각 · 교사용</title>
+<link rel="icon" type="image/svg+xml" href="img/logo.svg">
+<script src="js/inapp.js"></script>
+<script>
+/* 기출각 교사용 입구: 이 브라우저에서 교사용 기능(시험지 만들기)을 켜고 본 사이트로 이동해요.
+   이 주소는 선생님들에게만 알려 주세요. */
+(function(){
+  try { localStorage.setItem('qbank.role', 'teacher'); } catch (e) {}
+  if (window.__INAPP) return;            // 카카오톡 등 앱 안의 브라우저면 기본 브라우저에서 이 주소를 다시 열어요
+  location.replace('./' + location.search + location.hash);
+})();
+</script>
+<style>body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;display:grid;place-items:center;min-height:90vh;color:#4e5968;background:#fff;margin:0}a{color:#1b64da}</style>
+</head>
+<body>
+<p>교사용 기능을 켜는 중이에요… 넘어가지 않으면 <a href="./">여기</a>를 눌러 주세요.</p>
+</body>
+</html>

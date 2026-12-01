@@ -18,6 +18,9 @@
   var s = new URLSearchParams(location.search).get('s');
   if (s !== 'kor' && s !== 'math' && s !== 'eng') s = /^#(set|quiz)=/.test(location.hash) ? 'math' : '';
   window.SUBJ = s;
+  /* 교사용 기능(시험지 만들기)은 교사용 주소로 한 번 들어온 브라우저에서만 보여요 */
+  var role = 'student'; try { if (localStorage.getItem('qbank.role') === 'teacher') role = 'teacher'; } catch (e) {}
+  document.documentElement.setAttribute('data-role', role);
   var t = null; try { t = localStorage.getItem('qbank.theme'); } catch (e) {}
   if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   var r = document.documentElement; r.setAttribute('data-theme', t); r.setAttribute('data-subj', s || 'none');
@@ -81,17 +84,18 @@
       <span class="brand-tag">기출 풀다 보면, 1등급 각</span>
     </a>
     <a class="subj-chip" href="./" id="subjChip" title="과목 바꾸기"><span id="subjName"></span><svg class="ic"><use href="#i-swap"/></svg></a>
+    <span class="role-chip t-only" title="이 브라우저는 교사용 기능이 켜져 있어요">교사용</span>
     <nav class="nav" aria-label="주요 메뉴">
       <button data-tab="home">홈</button>
       <button data-tab="browse">문제 찾기</button>
       <button data-tab="study">공부하기</button>
-      <button data-tab="builder">시험지 만들기</button>
+      <button data-tab="builder" class="t-only">시험지 만들기</button>
       <button data-tab="stats">출제 경향</button>
       <button data-tab="me">학습 기록</button>
     </nav>
     <div class="appbar-actions">
       <button id="themeBtn" class="icon-btn" aria-label="밝은 화면/어두운 화면 바꾸기"><svg class="ic"><use href="#i-moon"/></svg></button>
-      <button class="cart-btn" data-tab="builder" aria-label="담은 문항으로 시험지 만들기">
+      <button class="cart-btn t-only" data-tab="builder" aria-label="담은 문항으로 시험지 만들기">
         <svg class="ic"><use href="#i-doc"/></svg><span>시험지</span><b class="count" data-basket-count>0</b>
       </button>
     </div>
@@ -237,7 +241,7 @@
             <button data-v="grid" aria-label="격자로 보기" title="격자로 보기"><svg class="ic"><use href="#i-grid"/></svg></button>
             <button data-v="rows" aria-label="크게 보기" title="크게 보기"><svg class="ic"><use href="#i-rows"/></svg></button>
           </div>
-          <button class="btn btn-ghost btn-sm hide-sm" id="addAllBtn"><svg class="ic"><use href="#i-plus"/></svg>모두 담기</button>
+          <button class="btn btn-ghost btn-sm hide-sm t-only" id="addAllBtn"><svg class="ic"><use href="#i-plus"/></svg>모두 담기</button>
         </div>
       </div>
       <div id="grid" class="qgrid"></div>
@@ -443,6 +447,7 @@
         <button class="btn btn-secondary" id="exportBtn"><svg class="ic"><use href="#i-download"/></svg>내보내기</button>
         <label class="btn btn-secondary"><svg class="ic"><use href="#i-upload"/></svg>불러오기<input id="importFile" type="file" accept="application/json" hidden></label>
         <button class="btn btn-ghost danger" id="wipeBtn">기록 지우기</button>
+        <button class="btn btn-ghost t-only" id="roleOff">이 기기에서 교사용 기능 끄기</button>
       </div>
     </div>
   </div>
@@ -458,7 +463,7 @@
   <button data-tab="home"><svg class="ic"><use href="#i-home"/></svg><span>홈</span></button>
   <button data-tab="browse"><svg class="ic"><use href="#i-search"/></svg><span>찾기</span></button>
   <button data-tab="study"><svg class="ic"><use href="#i-target"/></svg><span>공부</span></button>
-  <button data-tab="builder"><svg class="ic"><use href="#i-doc"/></svg><span>시험지</span><b class="count" data-basket-count>0</b></button>
+  <button data-tab="builder" class="t-only"><svg class="ic"><use href="#i-doc"/></svg><span>시험지</span><b class="count" data-basket-count>0</b></button>
   <button data-tab="stats" class="tb-extra"><svg class="ic"><use href="#i-chart"/></svg><span>경향</span></button>
   <button data-tab="me"><svg class="ic"><use href="#i-activity"/></svg><span>기록</span></button>
 </nav>
@@ -483,7 +488,7 @@
           <div class="v-tags" id="vTags"></div>
         </div>
         <div class="v-actions">
-          <button class="btn btn-primary btn-lg full" id="vAdd"></button>
+          <button class="btn btn-primary btn-lg full t-only" id="vAdd"></button>
           <div class="row gap8">
             <button class="btn btn-secondary grow" id="vFav"><svg class="ic"><use href="#i-bookmark"/></svg><span>북마크</span></button>
             <a class="btn btn-secondary grow" id="vDown" download><svg class="ic"><use href="#i-download"/></svg>이미지</a>
@@ -513,7 +518,7 @@
           <textarea id="vNote" class="input" placeholder="풀이 아이디어나 헷갈린 점을 적어 두세요. 자동으로 저장돼요."></textarea>
         </div>
         <button class="link" id="vSame">같은 단원 문항 더 보기 <svg class="ic"><use href="#i-right"/></svg></button>
-        <div class="kbd-hint hide-sm"><kbd>←</kbd><kbd>→</kbd> 이동 <kbd>1</kbd>~<kbd>5</kbd> 답 고르기 <kbd>A</kbd> 담기 <kbd>B</kbd> 북마크 <kbd>Esc</kbd> 닫기</div>
+        <div class="kbd-hint hide-sm"><kbd>←</kbd><kbd>→</kbd> 이동 <kbd>1</kbd>~<kbd>5</kbd> 답 고르기 <span class="t-only"><kbd>A</kbd> 담기</span> <kbd>B</kbd> 북마크 <kbd>Esc</kbd> 닫기</div>
       </aside>
     </div>
   </div>

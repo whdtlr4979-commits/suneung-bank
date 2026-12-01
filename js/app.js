@@ -2,7 +2,10 @@
 'use strict';
 const D = window.QB;
 const SUB = D.subject || 'math', KOR = SUB === 'kor', ENG = SUB === 'eng';
-const PS = KOR || ENG;                     // 지문(공통 지시문)이 있는 과목
+const PS = KOR || ENG;
+/* 교사용 주소(teacher-….html)로 들어온 브라우저만 시험지 만들기를 써요. 학생용이 기본이에요 */
+const TEACHER = document.documentElement.getAttribute('data-role') === 'teacher';
+const TEACHER_PAGE = 'teacher-w1qb0kjf.html';                     // 지문(공통 지시문)이 있는 과목
 const SUBJ_NAME = {kor:'국어', eng:'영어', math:'수학'}[SUB];
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -134,6 +137,7 @@ $('#themeBtn').onclick = () => {
 /* ---------------- navigation ---------------- */
 let current = 'home';
 function showTab(name){
+  if (name === 'builder' && !TEACHER) name = 'home';
   current = name;
   $$('.nav [data-tab], .tabbar [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   $$('.view').forEach(v => v.classList.toggle('on', v.id === 'tab-' + name));
@@ -340,7 +344,7 @@ function cardHTML(q){
   return `<article class="qcard${inB ? ' in' : ''}" data-id="${q.id}" tabindex="0" aria-label="${esc(qTitle(q))} ${esc(unitShort(q.unit))} ${q.score}점">
     <div class="qmedia${ratio < 0.62 ? ' short' : ''}">
       <img loading="lazy" decoding="async" src="${imgSrc(q)}" alt="" width="${q.w}" height="${q.h}">
-      <button class="qadd" data-act="add" aria-label="${inB ? '시험지에서 빼기' : '시험지에 담기'}" title="${inB ? '시험지에서 빼기' : '시험지에 담기'}">${icon(inB ? 'check' : 'plus')}</button>
+      ${TEACHER ? `<button class="qadd" data-act="add" aria-label="${inB ? '시험지에서 빼기' : '시험지에 담기'}" title="${inB ? '시험지에서 빼기' : '시험지에 담기'}">${icon(inB ? 'check' : 'plus')}</button>` : ''}
     </div>
     <div class="qinfo">
       <div class="qtext">
@@ -518,7 +522,7 @@ document.addEventListener('keydown', e => {
   if (/^[1-5]$/.test(e.key) && !isShort(vList[vIdx])) { answer(+e.key); return; }
   if (e.key === 'ArrowLeft') $('#vPrev').click();
   else if (e.key === 'ArrowRight') $('#vNext').click();
-  else if (e.key.toLowerCase() === 'a') $('#vAdd').click();
+  else if (e.key.toLowerCase() === 'a' && TEACHER) $('#vAdd').click();
   else if (e.key.toLowerCase() === 'b') $('#vFav').click();
 });
 
@@ -909,7 +913,7 @@ $('#quizLink').onclick = async () => {
 };
 $('#shareSet').onclick = async () => {
   if (!S.basket.length) return toast('담은 문항이 없어요');
-  const url = location.origin + location.pathname + '?s=' + SUB + '#set=' + S.basket.map(enc).join('.') + '&t=' + encodeURIComponent(S.settings.title || '');
+  const url = location.origin + location.pathname.replace(/[^/]*$/, '') + TEACHER_PAGE + '?s=' + SUB + '#set=' + S.basket.map(enc).join('.') + '&t=' + encodeURIComponent(S.settings.title || '');
   try { await navigator.clipboard.writeText(url); toast('공유 링크를 복사했어요'); } catch(e) { prompt('아래 링크를 복사하세요', url); }
 };
 function readHash(){
@@ -923,6 +927,11 @@ function readHash(){
   }
   const set = h.get('set'); if (!set) return;
   const ids = set.split('.').map(dec).filter(id => id && byId.has(id));
+  if (!TEACHER) {        // 학생용 화면에서는 편집용 링크도 풀이용으로 열어요
+    history.replaceState(null, '', location.pathname + location.search);
+    if (ids.length && window.receiveQuiz) { window.receiveQuiz(ids, h.get('t') || ''); showTab('study'); }
+    return;
+  }
   history.replaceState(null, '', location.pathname + location.search);
   if (!ids.length) return;
   if (S.basket.length && !confirm(`공유받은 시험지(${ids.length}문항)를 불러올까요? 지금 담은 문항은 바뀌어요.`)) return;
@@ -1031,6 +1040,11 @@ $('#importFile').onchange = async e => {
   } catch(err) { alert('백업 파일을 읽지 못했어요.'); }
   e.target.value = '';
 };
+$('#roleOff').onclick = () => {
+  if (!confirm('이 브라우저에서 교사용 기능(시험지 만들기)을 끌까요? 다시 켜려면 교사용 주소로 들어오면 돼요.')) return;
+  try { localStorage.removeItem('qbank.role'); } catch(e) {}
+  location.reload();
+};
 $('#wipeBtn').onclick = () => {
   if (!confirm('맞음 · 틀림 표시, 북마크, 메모를 모두 지울까요? 담은 문항과 보관함은 남아요.')) return;
   S.status = {}; S.fav = {}; S.notes = {}; S.myAns = {}; S.days = {}; S.history = []; S.session = null; save(); renderMe(); changed(); toast('기록을 지웠어요');
@@ -1041,7 +1055,7 @@ function dayKey(d = new Date()){ return `${d.getFullYear()}-${String(d.getMonth(
 function markDay(n){ S.days = S.days || {}; const k = dayKey(); S.days[k] = (S.days[k] || 0) + n; }
 window.QBAPP = {
   get S(){ return S; }, Q, byId, D, UNIT_GROUPS, TYPE_NAME, EXAM_FULL, EXAM_SHORT, IS_KICE, EXAM_ORDER,
-  KOR, ENG, PS, isListen, SUB, SUBJ_NAME, P, passOf, passHTML, pct, SCORES, YEARS,
+  KOR, ENG, PS, TEACHER, isListen, SUB, SUBJ_NAME, P, passOf, passHTML, pct, SCORES, YEARS,
   imgSrc, isShort, ansText, isRight, unitName, unitShort, groupOfUnit, qTitle, srcSheet, hakOf,
   icon, esc, nf, toast, save, showTab, openViewer, refreshCard, enc, shuffle, dayKey, markDay,
   setBasket(ids){ S.basket = ids.slice(); basketChanged(); changed(); },
@@ -1083,7 +1097,8 @@ function renderHome(){
   $('#homeTiles').innerHTML = [
     ['c1', 'sparkle', '오늘의 문제', dq ? (S.myAns[dq.id] !== undefined ? '오늘 문제를 풀었어요 · 다시 보기' : `${qTitle(dq)} · ${dq.score}점`) : '', 'daily'],
     ['c2', 'dice', '무작위 연습', ENG ? '유형 · 배점을 골라 읽기 문제로 연습해요' : KOR ? '단원 · 배점을 골라 지문 세트로 연습해요' : '단원 · 배점을 골라 10문제씩 연습해요', 'study'],
-    ['c3', 'doc', '시험지 만들기', S.basket.length ? `담은 문항 ${S.basket.length}개 · 이어서 만들기` : '원하는 문항으로 A4 시험지를 만들어요', 'builder'],
+    TEACHER ? ['c3', 'doc', '시험지 만들기', S.basket.length ? `담은 문항 ${S.basket.length}개 · 이어서 만들기` : '원하는 문항으로 A4 시험지를 만들어요', 'builder']
+      : ['c3', 'activity', '학습 기록', '단원별 맞음 · 틀림과 메모를 모아 봐요', 'me'],
     ['c4', 'chart', '출제 경향', '연도별로 어떤 단원이 나왔는지 봐요', 'stats'],
   ].map(([c, ic, t, d, go]) => `<button class="tile ${c}" data-home="${go}"><span class="t-ic">${icon(ic)}</span><b>${t}</b><span class="d">${esc(d)}</span></button>`).join('');
   const papers = papersList().slice(0, UNIT_GROUPS.length <= 6 ? 10 : 7);
