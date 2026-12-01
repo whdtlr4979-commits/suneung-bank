@@ -787,3 +787,100 @@ button.r-row:hover{background:var(--bg-subtle)}
 .inapp-btn{flex:none;height:36px;padding:0 12px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-weight:700;font-size:13.5px}
 .inapp-x{flex:none;width:32px;height:32px;border:0;background:none;color:#fff;opacity:.6;font-size:22px;line-height:1}
 @media print{.inapp-bar{display:none!important}}
+
+/* ============================================================
+   과목 고르기 (처음 화면) · 과목 표시 · 홈 대시보드
+   ============================================================ */
+html[data-subj="kor"] [data-subj="math"],html[data-subj="math"] [data-subj="kor"]{display:none!important}
+.landing{display:none}
+html[data-subj="none"] .landing{display:flex}
+html[data-subj="none"] .appbar,html[data-subj="none"] main,html[data-subj="none"] .footer,html[data-subj="none"] .tabbar{display:none!important}
+.landing{min-height:100vh;min-height:100dvh;align-items:center;justify-content:center;padding:40px 20px;background:radial-gradient(1200px 600px at 50% -10%,var(--accent-weak),transparent 70%),var(--bg)}
+.land-in{width:min(560px,100%);display:flex;flex-direction:column;align-items:center;text-align:center;position:relative}
+.land-brand{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:40px}
+.land-mark{width:72px;height:72px;display:block;margin-bottom:8px;filter:drop-shadow(0 10px 24px rgba(49,130,246,.28))}
+.land-mark svg{width:100%;height:100%;display:block}
+.land-brand h1{font-size:40px;font-weight:900;letter-spacing:-.05em;line-height:1.1}
+.land-brand h1 b{color:var(--accent)}
+.land-brand p{color:var(--text-3);font-weight:600;font-size:15.5px}
+.land-q{font-size:20px;font-weight:800;letter-spacing:-.03em;margin-bottom:16px}
+.land-cards{display:grid;gap:12px;width:100%}
+.land-card{display:flex;align-items:center;gap:16px;padding:20px 20px 20px 18px;border-radius:22px;background:var(--surface);border:1px solid var(--border);text-decoration:none;text-align:left;box-shadow:var(--shadow-sm);transition:transform .18s cubic-bezier(.3,1.4,.5,1),box-shadow .18s,border-color .18s}
+.land-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg);border-color:transparent}
+.land-card:active{transform:scale(.985)}
+.lc-ic{width:56px;height:56px;border-radius:17px;display:grid;place-items:center;font-size:27px;font-weight:900;flex:none;letter-spacing:-.04em}
+.land-card.kor .lc-ic{background:#fff0eb;color:#f2552c}
+.land-card.math .lc-ic{background:var(--accent-weak);color:var(--accent);font-family:"Times New Roman",serif;font-style:italic;font-weight:700;font-size:32px}
+:root[data-theme="dark"] .land-card.kor .lc-ic{background:#3a2019;color:#ff8a66}
+.lc-t{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.lc-t b{font-size:21px;font-weight:800;letter-spacing:-.03em}
+.lc-t span{font-size:13.5px;color:var(--text-3);font-weight:600}
+.lc-n{font-size:13px;color:var(--text-3);font-weight:600;white-space:nowrap}
+.lc-n b{font-size:16px;color:var(--text);font-weight:800;margin-right:2px;font-variant-numeric:tabular-nums}
+.lc-go{color:var(--text-4);width:20px;height:20px}
+.land-theme{position:fixed;top:14px;right:14px;width:40px;height:40px;border-radius:12px;border:0;background:var(--fill);color:var(--text-2);display:grid;place-items:center}
+.land-foot{margin-top:36px;font-size:12px;color:var(--text-4)}
+@media (max-width:480px){.lc-n{display:none}.land-brand h1{font-size:34px}.land-brand{margin-bottom:30px}}
+
+.subj-chip{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 9px 0 11px;margin-left:-14px;border-radius:999px;background:var(--fill);color:var(--text);font-size:13.5px;font-weight:700;text-decoration:none;flex:none;transition:background .15s}
+.subj-chip:hover{background:var(--fill-strong)}
+.subj-chip .ic{width:14px;height:14px;color:var(--text-3)}
+html[data-subj="kor"] .subj-chip{background:#fff0eb;color:#d9461f}
+:root[data-theme="dark"][data-subj="kor"] .subj-chip{background:#3a2019;color:#ff9b7a}
+
+.home-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.home-hero h1{font-size:28px;font-weight:800;letter-spacing:-.04em;line-height:1.3}
+.home-hero p{color:var(--text-3);margin-top:4px}
+.home-hero .hh-r{display:flex;align-items:center;gap:8px}
+.home-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px;border-radius:var(--r-xl);border:1px solid var(--border);background:var(--surface);text-align:left;transition:transform .15s,box-shadow .15s,border-color .15s;min-width:0}
+.tile:hover{transform:translateY(-2px);box-shadow:var(--shadow-sm);border-color:var(--border-strong)}
+.tile .t-ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--fill)}
+.tile .t-ic .ic{width:21px;height:21px}
+.tile b{font-size:16px;font-weight:700;letter-spacing:-.02em}
+.tile span.d{font-size:13px;color:var(--text-3);line-height:1.45}
+.tile.c1 .t-ic{background:var(--accent-weak);color:var(--accent)}
+.tile.c2 .t-ic{background:var(--green-weak);color:var(--green)}
+.tile.c3 .t-ic{background:var(--orange-weak);color:var(--orange)}
+.tile.c4 .t-ic{background:#f3ecff;color:#7c4dff}
+:root[data-theme="dark"] .tile.c4 .t-ic{background:#2a2142;color:#b39dff}
+.home-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
+.home-grid .panel+.panel{margin-top:0}
+.paper-list{display:flex;flex-direction:column}
+.paper-list button{display:flex;align-items:center;gap:12px;padding:11px 4px;border:0;border-bottom:1px solid var(--border);background:none;text-align:left;width:100%}
+.paper-list button:last-child{border-bottom:0}
+.paper-list button:hover .pl-t b{color:var(--accent-text)}
+.pl-ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--fill);font-size:12px;font-weight:800;color:var(--text-2);flex:none;line-height:1.1;text-align:center}
+.pl-ic.s{background:var(--accent-weak);color:var(--accent-text)}
+.pl-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.pl-t b{font-size:15px;font-weight:700;transition:color .15s}
+.pl-t span{font-size:12.5px;color:var(--text-3)}
+.pl-p{font-size:12.5px;color:var(--text-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.prog-list{display:flex;flex-direction:column;gap:12px}
+.prog{display:grid;grid-template-columns:132px 1fr 56px;align-items:center;gap:10px;border:0;background:none;padding:0;text-align:left;width:100%}
+.prog .p-n{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog .p-b{height:8px;border-radius:99px;background:var(--fill);overflow:hidden;display:flex}
+.prog .p-b i{display:block;height:100%}
+.prog .p-v{font-size:12.5px;color:var(--text-3);text-align:right;font-variant-numeric:tabular-nums}
+.prog:hover .p-n{color:var(--accent-text)}
+@media (max-width:1100px){.home-tiles{grid-template-columns:repeat(2,1fr)}.home-grid{grid-template-columns:1fr}}
+@media (max-width:720px){.subj-chip{margin-left:-8px}.home-hero h1{font-size:23px}.tile{padding:14px}.tile span.d{display:none}.tabbar .tb-extra{display:none}}
+
+/* 국어 지문 */
+.pass-chip{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;background:var(--fill);color:var(--text-2);font-size:12px;font-weight:700}
+#vPass:empty{display:none}
+.pass-box{margin-bottom:18px}
+.pass-box img{display:block;width:100%;height:auto}
+.pass-box img+img{margin-top:6px}
+.pass-label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;color:var(--text-3);margin:0 0 8px;padding-bottom:6px;border-bottom:1px dashed var(--border-strong)}
+details.pass-box>summary{list-style:none;cursor:pointer}
+details.pass-box>summary::-webkit-details-marker{display:none}
+details.pass-box:not([open])>summary{margin-bottom:0}
+.pass-label .tg{color:var(--accent-text)}
+.qb.pass{gap:0}
+.qimg .pnum{position:absolute;background:#fff;color:#000;font-weight:700;white-space:nowrap;line-height:1;display:flex;align-items:center}
+.qb .num.k{font-family:var(--font-ui);font-weight:800;letter-spacing:-.02em}
+.small{font-size:13px}
+.prog-g{font-size:12.5px;font-weight:700;color:var(--text-3);margin-top:6px}
+.prog-g:first-child{margin-top:0}
+.prog-list .prog-g+.prog{margin-top:-4px}

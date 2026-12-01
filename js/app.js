@@ -1,6 +1,8 @@
 (function(){
 'use strict';
 const D = window.QB;
+const SUB = D.subject || 'math', KOR = SUB === 'kor';
+const SUBJ_NAME = KOR ? '국어' : '수학';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18,14 +20,18 @@ const IS_KICE = e => e <= 2;               // 0~2: 한국교육과정평가원, 
 const hakOf = q => IS_KICE(q.exam) ? q.year + 1 : q.year;
 const Q = D.rows.map((r,i) => ({
   i, id:r[0], exam:r[1], year:r[2], type:r[3], num:r[4], score:r[5], unit:r[6],
-  w:r[7], h:r[8], nb:[r[9],r[10],r[11],r[12]], text:r[13], ans:r[14]
+  w:r[7], h:r[8], nb:[r[9],r[10],r[11],r[12]], text:r[13], ans:r[14], p: r[15] === undefined ? -1 : r[15]
 }));
+/* 국어 지문: 한 지문은 단(段) 단위로 자른 그림 여러 장이에요 */
+const P = (D.passages || []).map((r,i) => ({i, id:r[0], year:+r[0].slice(0,4), a:r[1], b:r[2], segs:r[3].map(([f,w,h]) => ({f,w,h})), hb:r[4], text:r[5] || ''}));
+const passOf = q => q && q.p >= 0 ? P[q.p] : null;
+const passSrc = (p, s) => `img/kor/${p.year}/${s.f}`;
 const byId = new Map(Q.map(q => [q.id, q]));
 const YEARS = [...new Set(Q.map(q => q.year))].sort((a,b) => a-b);
 const Y0 = YEARS[0], Y1 = YEARS[YEARS.length-1];
-const MAXW = Math.max(...Q.map(q => q.w));
+const MAXW = Math.max(...Q.map(q => q.w), ...P.flatMap(p => p.segs.map(s => s.w)));
 const UNITS = D.units;
-const UNIT_GROUPS = [
+const UNIT_GROUPS = KOR ? D.groups.map(([name, us]) => ({name, units: us.map(u => UNITS.indexOf(u))})) : [
   ['지수 · 로그', ['지수와로그','지수함수와로그함수']],
   ['삼각함수', ['삼각함수']],
   ['수열', ['수열']],
@@ -51,16 +57,30 @@ const UNIT_LABEL = {
 const unitName = u => UNIT_LABEL[UNITS[u]] || UNITS[u];
 const unitShort = u => unitName(u).replace(/ \(.+\)$/, '');
 const groupOfUnit = u => UNIT_GROUPS.findIndex(g => g.units.includes(u));
-const TYPE_GROUPS = [['2021년 이후', [4,5,6,7]], ['2016–2020년', [2,3]], ['2013–2015년', [0,1]]];
-const TYPE_NAME = ['수학 A형','수학 B형','가형','나형','공통','확률과 통계','미적분','기하'];
-const isShort = q => q.year <= 2020 ? q.num >= 22 : (q.type === 4 ? q.num >= 16 : q.num >= 29);
-const imgSrc = q => `img/${q.year}/${q.id}.png`;
+const TYPE_GROUPS = KOR ? [['2021년 이후', [3,4,5]], ['2016–2020년', [2]], ['2013–2015년', [0,1]]]
+  : [['2021년 이후', [4,5,6,7]], ['2016–2020년', [2,3]], ['2013–2015년', [0,1]]];
+const TYPE_NAME = KOR ? ['국어 A형','국어 B형','국어','공통','화법과 작문','언어와 매체']
+  : ['수학 A형','수학 B형','가형','나형','공통','확률과 통계','미적분','기하'];
+const isShort = q => !KOR && (q.year <= 2020 ? q.num >= 22 : (q.type === 4 ? q.num >= 16 : q.num >= 29));
+const imgSrc = q => KOR ? `img/kor/${q.year}/${q.id}.png` : `img/${q.year}/${q.id}.png`;
+const SCORES = KOR ? [2,3] : [2,3,4], TOP = SCORES[SCORES.length - 1];
+const MAXNUM = KOR ? 45 : 30;
+const NUM_PRESETS = KOR ? [['전체',1,45],['1–17번',1,17],['18–34번',18,34],['35–45번',35,45]] : [['전체',1,30],['1–10번',1,10],['11–20번',11,20],['21–30번',21,30]];
+/* 지문 그림 (보기 창 · 풀이 화면) */
+const pct = w => (w / MAXW * 100).toFixed(2) + '%';
+function passHTML(q, collapsed){
+  const p = passOf(q); if (!p) return '';
+  const imgs = p.segs.map(s => `<img src="${passSrc(p, s)}" alt="" style="width:${pct(s.w)}" loading="lazy">`).join('');
+  const label = `<span>지문 [${p.a}～${p.b}]</span>`;
+  return collapsed ? `<details class="pass-box"><summary class="pass-label">${label}<span class="tg">지문 다시 보기</span></summary>${imgs}</details>`
+    : `<div class="pass-box"><div class="pass-label">${label}</div>${imgs}</div>`;
+}
 const CIRCLED = ['①','②','③','④','⑤'];
 const ansText = q => isShort(q) ? String(q.ans) : CIRCLED[q.ans - 1];
 
 /* ---------------- storage ---------------- */
-const KEY = 'qbank.v1';
-const DEF_SETTINGS = {style:'csat', title:'실전 모의고사 문제지', sub:'', time:'', area:'수학 모의고사', cols:'2', perCol:'2', gap:'m', renum:true, labels:true, source:true, name:true, key:true, keyAns:true};
+const KEY = KOR ? 'qbank.kor.v1' : 'qbank.v1';
+const DEF_SETTINGS = {style:'csat', title:'실전 모의고사 문제지', sub:'', time:'', area: SUBJ_NAME + ' 모의고사', cols:'2', perCol: KOR ? '0' : '2', gap: KOR ? 's' : 'm', renum:true, labels:!KOR, source:true, name:true, key:true, keyAns:true};
 let S = {basket:[], fav:{}, status:{}, notes:{}, myAns:{}, sets:[], settings:{...DEF_SETTINGS}, prefs:{}};
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e) {}
 S.settings = Object.assign({...DEF_SETTINGS}, S.settings || {});
@@ -87,25 +107,30 @@ function toast(msg){
 
 /* ---------------- theme ---------------- */
 const mq = matchMedia('(prefers-color-scheme: dark)');
+const THEME_KEY = 'qbank.theme';
+const savedTheme = () => { try { return localStorage.getItem(THEME_KEY); } catch(e) { return null; } };
 function applyTheme(){
-  const t = S.prefs.theme || (mq.matches ? 'dark' : 'light');
+  const t = savedTheme() || S.prefs.theme || (mq.matches ? 'dark' : 'light');
   document.documentElement.setAttribute('data-theme', t);
   $('#themeBtn use').setAttribute('href', t === 'dark' ? '#i-sun' : '#i-moon');
   document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#17171c' : '#ffffff';
 }
-mq.addEventListener('change', () => { if (!S.prefs.theme) applyTheme(); });
+mq.addEventListener('change', () => { if (!savedTheme() && !S.prefs.theme) applyTheme(); });
 applyTheme();
 $('#themeBtn').onclick = () => {
-  S.prefs.theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; applyTheme(); save();
+  const t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem(THEME_KEY, t); } catch(e) {}
+  S.prefs.theme = t; applyTheme(); save();
 };
 
 /* ---------------- navigation ---------------- */
-let current = 'browse';
+let current = 'home';
 function showTab(name){
   current = name;
   $$('.nav [data-tab], .tabbar [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   $$('.view').forEach(v => v.classList.toggle('on', v.id === 'tab-' + name));
   S.prefs.tab = name; save();
+  if (name === 'home') renderHome();
   if (name === 'builder') renderBuilder();
   if (name === 'stats') renderStats();
   if (name === 'me') renderMe();
@@ -119,7 +144,7 @@ document.addEventListener('click', e => {
 });
 
 /* ================= 문제 찾기 ================= */
-const F0 = () => ({q:'', exams:[], yFrom:Y0, yTo:Y1, scores:[], forms:[], types:[], units:[], nFrom:1, nTo:30, mine:'all'});
+const F0 = () => ({q:'', exams:[], yFrom:Y0, yTo:Y1, scores:[], forms:[], types:[], units:[], nFrom:1, nTo:MAXNUM, mine:'all'});
 let F = Object.assign(F0(), S.prefs.filters || {});
 let sortMode = S.prefs.sort || 'new';
 let shuffleKey = new Map();
@@ -143,7 +168,8 @@ function test(q, skip){
   }
   if (skip !== 'q' && F.q){
     const words = F.q.trim().split(/\s+/);
-    if (!words.every(w => q.text.includes(w))) return false;
+    const pt = q.p >= 0 ? P[q.p].text : '';
+    if (!words.every(w => q.text.includes(w) || pt.includes(w))) return false;
   }
   return true;
 }
@@ -158,7 +184,7 @@ function toggleIn(arr, v){ const i = arr.indexOf(v); if (i >= 0) arr.splice(i,1)
 function renderToggles(){
   const ce = countBy('exam', q => q.exam), cs = countBy('score', q => q.score);
   const ex = EXAM_FULL.map((n,i) => `<button class="toggle${F.exams.includes(i)?' on':''}" data-exam="${i}" aria-pressed="${F.exams.includes(i)}">${n}<span class="n">${nf(ce.get(i)||0)}</span></button>`).join('');
-  const sc = [2,3,4].map(s => `<button class="toggle${F.scores.includes(s)?' on':''}" data-score="${s}" aria-pressed="${F.scores.includes(s)}">${s}점<span class="n">${nf(cs.get(s)||0)}</span></button>`).join('');
+  const sc = SCORES.map(s => `<button class="toggle${F.scores.includes(s)?' on':''}" data-score="${s}" aria-pressed="${F.scores.includes(s)}">${s}점<span class="n">${nf(cs.get(s)||0)}</span></button>`).join('');
   $('#qb-exam').innerHTML = ex; $('#mq-exam').innerHTML = ex;
   $('#qb-score').innerHTML = sc; $('#mq-score').innerHTML = sc;
 }
@@ -203,13 +229,13 @@ function renderSidebar(){
   $('#f-form').innerHTML = [['mc','5지선다형'],['sa','단답형']].map(([k,n]) => checkRow(`data-f="${k}"`, n, F.forms.includes(k), cf.get(k)||0)).join('');
   // num
   $('#numFrom').value = F.nFrom; $('#numTo').value = F.nTo;
-  $('#numQuick').innerHTML = [['전체',1,30],['1–10번',1,10],['11–20번',11,20],['21–30번',21,30]].map(([n,a,b]) =>
+  $('#numQuick').innerHTML = NUM_PRESETS.map(([n,a,b]) =>
     `<button class="preset${F.nFrom===a && F.nTo===b ? ' on' : ''}" data-n="${a}-${b}">${n}</button>`).join('');
   // mine
   const mineOpts = [['all','전체'],['fav','북마크'],['x','틀림'],['r','다시 보기'],['o','맞음'],['none','안 푼 문항'],['note','메모']];
   $('#f-mine').innerHTML = `<div class="presets">${mineOpts.map(([k,n]) => `<button class="preset${F.mine===k ? ' on' : ''}" data-m="${k}">${n}</button>`).join('')}</div>`;
   // section badges
-  const selCount = {year: (F.yFrom !== Y0 || F.yTo !== Y1) ? 1 : 0, unit: F.units.length, type: F.types.length, form: F.forms.length, num: (F.nFrom !== 1 || F.nTo !== 30) ? 1 : 0, mine: F.mine !== 'all' ? 1 : 0};
+  const selCount = {year: (F.yFrom !== Y0 || F.yTo !== Y1) ? 1 : 0, unit: F.units.length, type: F.types.length, form: F.forms.length, num: (F.nFrom !== 1 || F.nTo !== MAXNUM) ? 1 : 0, mine: F.mine !== 'all' ? 1 : 0};
   $$('.fsec').forEach(sec => {
     const k = sec.dataset.sec; const head = sec.querySelector('.fsec-head');
     let b = head.querySelector('.sel'); if (!b) { b = document.createElement('span'); b.className = 'sel'; head.insertBefore(b, head.lastElementChild); }
@@ -244,8 +270,8 @@ $('#sidebar').addEventListener('change', e => {
   else if (i.dataset.f !== undefined) toggleIn(F.forms, i.dataset.f);
   else if (i.id === 'yearFrom') { F.yFrom = +i.value; if (F.yFrom > F.yTo) F.yTo = F.yFrom; }
   else if (i.id === 'yearTo') { F.yTo = +i.value; if (F.yTo < F.yFrom) F.yFrom = F.yTo; }
-  else if (i.id === 'numFrom') F.nFrom = Math.max(1, Math.min(30, +i.value || 1));
-  else if (i.id === 'numTo') F.nTo = Math.max(1, Math.min(30, +i.value || 30));
+  else if (i.id === 'numFrom') F.nFrom = Math.max(1, Math.min(MAXNUM, +i.value || 1));
+  else if (i.id === 'numTo') F.nTo = Math.max(1, Math.min(MAXNUM, +i.value || MAXNUM));
   else return;
   changed();
 });
@@ -265,7 +291,7 @@ function renderTokens(){
   });
   F.types.forEach(x => add(TYPE_NAME[x], () => toggleIn(F.types, x)));
   F.forms.forEach(f => add(f === 'sa' ? '단답형' : '5지선다형', () => toggleIn(F.forms, f)));
-  if (F.nFrom !== 1 || F.nTo !== 30) add(`${F.nFrom}–${F.nTo}번`, () => { F.nFrom = 1; F.nTo = 30; });
+  if (F.nFrom !== 1 || F.nTo !== MAXNUM) add(`${F.nFrom}–${F.nTo}번`, () => { F.nFrom = 1; F.nTo = MAXNUM; });
   if (F.mine !== 'all') add({fav:'북마크',x:'틀린 문항',r:'다시 볼 문항',o:'맞은 문항',none:'안 푼 문항',note:'메모한 문항'}[F.mine], () => F.mine = 'all');
   tokenFns = t.map(x => x[1]);
   $('#tokens').innerHTML = t.map(([l], i) => `<button class="token" data-k="${i}">${esc(l)}${icon('x')}</button>`).join('') +
@@ -311,7 +337,7 @@ function cardHTML(q){
     <div class="qinfo">
       <div class="qtext">
         <div class="qtitle">${st ? `<i class="dot dot-${st}" title="${{o:'맞음',x:'틀림',r:'다시 보기'}[st]}"></i>` : ''}${esc(qTitle(q))}${S.notes[q.id] ? `<span class="qnote" title="메모 있음">${icon('pencil')}</span>` : ''}</div>
-        <div class="qmeta"><span class="tag tag-s${q.score}">${q.score}점</span><span class="u">${esc(unitShort(q.unit))} · ${esc(TYPE_NAME[q.type])}</span></div>
+        <div class="qmeta"><span class="tag tag-s${q.score}">${q.score}점</span>${passOf(q) ? `<span class="pass-chip">지문</span>` : ''}<span class="u">${esc(unitShort(q.unit))} · ${esc(TYPE_NAME[q.type])}</span></div>
       </div>
       <button class="qmark${fav ? ' on' : ''}" data-act="fav" aria-label="북마크" aria-pressed="${fav}">${icon('bookmark')}</button>
     </div></article>`;
@@ -400,7 +426,9 @@ function renderViewer(){
   $('#vCount').textContent = `${nf(vIdx + 1)} / ${nf(vList.length)}`;
   $('#vEyebrow').textContent = IS_KICE(q.exam) ? `${q.year}년 시행 · ${q.year + 1}학년도` : (q.year === 2020 ? '2020년 4월 시행(코로나로 연기) · 시도교육청 주관' : `${q.year}년 3월 시행 · 시도교육청 주관`);
   $('#vTitle').textContent = `${EXAM_FULL[q.exam]} ${TYPE_NAME[q.type]} ${q.num}번`;
-  $('#vTags').innerHTML = `<span class="tag tag-s${q.score}">${q.score}점</span><span class="tag tag-gray">${esc(unitName(q.unit))}</span><span class="tag tag-gray">${isShort(q) ? '단답형' : '5지선다형'}</span>`;
+  $('#vTags').innerHTML = `<span class="tag tag-s${q.score}">${q.score}점</span><span class="tag tag-gray">${esc(unitName(q.unit))}</span>${KOR ? (passOf(q) ? `<span class="tag tag-gray">지문 [${passOf(q).a}～${passOf(q).b}]</span>` : '') : `<span class="tag tag-gray">${isShort(q) ? '단답형' : '5지선다형'}</span>`}`;
+  $('#vPass').innerHTML = passHTML(q);
+  $('#vImg').style.width = KOR ? pct(q.w) : '';
   $('#vImg').src = imgSrc(q); $('#vImg').alt = `${hakOf(q)}학년도 ${EXAM_FULL[q.exam]} ${q.num}번 문제`;
   const inB = S.basket.includes(q.id);
   $('#vAdd').innerHTML = inB ? icon('check') + '시험지에 담겨 있어요' : icon('plus') + '시험지에 담기';
@@ -556,7 +584,7 @@ function scopeText(){
   if (F.units.length) parts.push(F.units.length > 3 ? `단원 ${F.units.length}개` : F.units.map(unitShort).join(', '));
   if (F.types.length) parts.push(F.types.map(t => TYPE_NAME[t]).join(', '));
   if (F.forms.length) parts.push(F.forms.map(f => f === 'sa' ? '단답형' : '5지선다형').join(', '));
-  if (F.nFrom !== 1 || F.nTo !== 30) parts.push(`${F.nFrom}–${F.nTo}번`);
+  if (F.nFrom !== 1 || F.nTo !== MAXNUM) parts.push(`${F.nFrom}–${F.nTo}번`);
   if (F.q) parts.push(`“${F.q}”`);
   if (F.mine !== 'all') parts.push({fav:'북마크',x:'틀린 문항',r:'다시 볼 문항',o:'맞은 문항',none:'안 푼 문항',note:'메모한 문항'}[F.mine]);
   return parts.length ? parts.join(' · ') : '전체 문항';
@@ -638,14 +666,33 @@ function layoutPages(qs, st){
   const G = geom(st), cols = +st.cols, innerW = PW - G.padX * 2;
   const colW = cols === 2 ? (innerW - G.colGap) / 2 : innerW;
   const k0 = Math.min(colW / MAXW, cols === 2 ? 1 : 0.62);
-  const srcH = st.source ? 16 : 0, per = +st.perCol || 0, gap = GAPS[st.gap] || 70;
-  const useLabels = G.csat && st.labels;
+  const srcH = st.source ? 16 : 0, per = KOR ? 0 : (+st.perCol || 0), gap = GAPS[st.gap] || 70;
+  const useLabels = !KOR && G.csat && st.labels;
   const pages = []; let page = null, col = 0, used = 0;
   const colH = () => PH - G.padT - G.padB - G.foot - (pages.length === 1 ? G.head1 : G.headN);
   const newPage = () => { page = {cols: Array.from({length: cols}, () => [])}; pages.push(page); col = 0; used = 0; };
   const nextCol = () => { col++; used = 0; if (col >= cols) newPage(); };
   newPage();
+  // 국어: 지문을 그 지문의 첫 문항 바로 앞에 한 번만 넣어요 (단 단위 그림이라 단 · 쪽을 넘겨 이어져요)
+  const passItem = (p, sg, range, q) => {
+    let k = k0;
+    const top = sg === p.segs[0] ? srcH : 0, full = colH();
+    if (sg.h * k + top > full) k = (full - top - 8) / sg.h;
+    const h = sg.h * k + top + GAPS.s;
+    if (used > 0 && used + h > colH() + GAPS.s * 0.6) nextCol();
+    page.cols[col].push({pass: p, seg: sg, first: sg === p.segs[0], range, k, q});
+    used += h;
+  };
+  let lastP = -1;
   qs.forEach((q, i) => {
+    if (KOR) {
+      if (q.p >= 0 && q.p !== lastP) {
+        let j = i; while (j + 1 < qs.length && qs[j + 1].p === q.p) j++;
+        const range = st.renum ? [i + 1, j + 1] : null;
+        P[q.p].segs.forEach(sg => passItem(P[q.p], sg, range, q));
+      }
+      lastP = q.p;
+    }
     const label = useLabels && (i === 0 || sect(qs[i-1]) !== sect(q)) ? sect(q) : null;
     const lh = label ? LABEL_H : 0;
     if (per) {
@@ -675,13 +722,28 @@ function layoutPages(qs, st){
   });
   return {pages};
 }
+const passSrcText = (p, q) => `${hakOf(q)}학년도 ${EXAM_FULL[q.exam]} ${TYPE_NAME[q.type]} [${p.a}～${p.b}]`;
+function passBlock(it, st, q){
+  const p = it.pass, sg = it.seg, k = it.k, w = sg.w * k, h = sg.h * k;
+  let num = '';
+  if (it.first && st.renum && it.range && p.hb) {
+    const [x0,y0,x1,y1] = p.hb, bw = (x1 - x0) * k, bh = (y1 - y0) * k, fs = bh * 1.0;
+    const txt = it.range[0] === it.range[1] ? `[${it.range[0]}]` : `[${it.range[0]}～${it.range[1]}]`;
+    const est = fs * (0.56 * txt.replace(/[\[\]～]/g, '').length + 1.55), sx = Math.min(1, (bw + 2) / est);
+    num = `<div class="num k" style="left:${x0*k - 1}px;top:${y0*k - 1}px;width:${bw + 2}px;height:${bh + 2}px;font-size:${fs}px"><span style="display:inline-block;transform:scaleX(${sx.toFixed(3)});transform-origin:left center">${txt}</span></div>`;
+  }
+  return `<div class="qb pass" style="flex:0 0 auto;margin-bottom:${GAPS.s}px">
+    ${it.first && st.source ? `<div class="srcline">${esc(passSrcText(p, q))}</div>` : ''}
+    <div class="qimg" style="width:${w}px;height:${h}px"><img src="${passSrc(p, sg)}" width="${w}" height="${h}" alt="">${num}</div></div>`;
+}
 function qBlock(it, st){
+  if (it.pass) return passBlock(it, st, it.q);
   const q = it.q, k = it.k, w = q.w * k, h = q.h * k;
   let num = '';
   if (st.renum) {
     const [x0,y0,x1,y1] = q.nb, bw = (x1 - x0) * k, bh = (y1 - y0) * k, fs = bh * 1.02;
     const est = fs * (0.5 * String(it.n).length + 0.27), sx = Math.min(1, (bw + 2) / est);
-    num = `<div class="num" style="left:${x0*k - 1}px;top:${y0*k - 1}px;width:${bw + 2}px;height:${bh + 2}px;font-size:${fs}px"><span style="display:inline-block;transform:scaleX(${sx.toFixed(3)});transform-origin:left center">${it.n}.</span></div>`;
+    num = `<div class="num${KOR ? ' k' : ''}" style="left:${x0*k - 1}px;top:${y0*k - 1}px;width:${bw + 2}px;height:${bh + 2}px;font-size:${fs}px"><span style="display:inline-block;transform:scaleX(${sx.toFixed(3)});transform-origin:left center">${it.n}.</span></div>`;
   }
   const style = it.h ? `flex:none;height:${it.h}px` : (st.gap === 's' ? `flex:0 0 auto;margin-bottom:${GAPS.s}px` : '');
   return `<div class="qb" style="${style}">
@@ -834,12 +896,12 @@ const dec = s => { const m = s.match(/^(\d\d)([S693])([a-zA-Z]+)(\d\d)$/); retur
 $('#quizLink').onclick = async () => {
   if (!S.basket.length) return toast('담은 문항이 없어요');
   const t = (S.settings.style === 'csat' ? S.settings.area : S.settings.title) || '';
-  const url = location.origin + location.pathname + '#quiz=' + S.basket.map(enc).join('.') + '&t=' + encodeURIComponent(t);
+  const url = location.origin + location.pathname + '?s=' + SUB + '#quiz=' + S.basket.map(enc).join('.') + '&t=' + encodeURIComponent(t);
   try { await navigator.clipboard.writeText(url); toast('학생용 풀이 링크를 복사했어요'); } catch(e) { prompt('아래 링크를 복사하세요', url); }
 };
 $('#shareSet').onclick = async () => {
   if (!S.basket.length) return toast('담은 문항이 없어요');
-  const url = location.origin + location.pathname + '#set=' + S.basket.map(enc).join('.') + '&t=' + encodeURIComponent(S.settings.title || '');
+  const url = location.origin + location.pathname + '?s=' + SUB + '#set=' + S.basket.map(enc).join('.') + '&t=' + encodeURIComponent(S.settings.title || '');
   try { await navigator.clipboard.writeText(url); toast('공유 링크를 복사했어요'); } catch(e) { prompt('아래 링크를 복사하세요', url); }
 };
 function readHash(){
@@ -870,7 +932,7 @@ function segBind(sel, get, set){
 segBind('#stExam', () => stExam, v => stExam = v);
 segBind('#stScore', () => stScore, v => stScore = v);
 function renderStats(){
-  const pool = Q.filter(q => (stExam === 'all' || (stExam === 'mock' ? (q.exam === 1 || q.exam === 2) : q.exam === +stExam)) && (stScore === 'all' || q.score === +stScore));
+  const pool = Q.filter(q => (stExam === 'all' || (stExam === 'mock' ? (q.exam === 1 || q.exam === 2) : q.exam === +stExam)) && (stScore === 'all' || q.score === TOP));
   const cnt = new Map(); let max = 1;
   pool.forEach(q => { const k = q.unit + '_' + q.year; cnt.set(k, (cnt.get(k)||0) + 1); });
   cnt.forEach(v => max = Math.max(max, v));
@@ -896,12 +958,12 @@ function renderStats(){
   $$('#heat td[data-u]').forEach(td => td.onclick = () => {
     F = F0(); F.units = [+td.dataset.u]; F.yFrom = F.yTo = +td.dataset.y;
     if (stExam === '0') F.exams = [0]; if (stExam === 'mock') F.exams = [1,2]; if (stExam === '3') F.exams = [3];
-    if (stScore === '4') F.scores = [4];
+    if (stScore === 'top') F.scores = [TOP];
     showTab('browse'); changed();
   });
   const gc = new Map(); pool.forEach(q => { const gi = groupOfUnit(q.unit); gc.set(gi, (gc.get(gi)||0) + 1); });
   const top = [...gc].sort((a,b) => b[1] - a[1]);
-  const papers = new Set(pool.map(q => q.year + '-' + q.exam + '-' + (q.type < 4 ? q.type : 'n'))).size;
+  const papers = new Set(pool.map(q => q.year + '-' + q.exam + '-' + (KOR ? (q.type < 3 ? q.type : 'n') : (q.type < 4 ? q.type : 'n')))).size;
   const recent = pool.filter(q => q.year >= Y1 - 2); const rc = new Map(); recent.forEach(q => { const gi = groupOfUnit(q.unit); rc.set(gi, (rc.get(gi)||0) + 1); });
   const rtop = [...rc].sort((a,b) => b[1] - a[1])[0];
   $('#statCards').innerHTML = [
@@ -946,7 +1008,7 @@ function renderMe(){
 $('#exportBtn').onclick = () => {
   const blob = new Blob([JSON.stringify(S, null, 1)], {type:'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  const d = new Date(); a.download = `문제은행-기록-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
+  const d = new Date(); a.download = `기출각-${SUBJ_NAME}-기록-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('기록 파일을 내려받았어요');
 };
 $('#importFile').onchange = async e => {
@@ -956,6 +1018,7 @@ $('#importFile').onchange = async e => {
     if (!obj || typeof obj !== 'object' || !('basket' in obj)) throw 0;
     if (!confirm('백업 파일로 지금 기록을 바꿀까요?')) return;
     S = Object.assign({basket:[], fav:{}, status:{}, notes:{}, myAns:{}, sets:[], settings:{...DEF_SETTINGS}, prefs:{}}, obj);
+    S.settings = Object.assign({...DEF_SETTINGS}, S.settings || {});
     S.basket = S.basket.filter(id => byId.has(id)); save(); basketChanged(); renderMe(); changed(); toast('기록을 불러왔어요');
   } catch(err) { alert('백업 파일을 읽지 못했어요.'); }
   e.target.value = '';
@@ -969,17 +1032,104 @@ $('#wipeBtn').onclick = () => {
 function dayKey(d = new Date()){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function markDay(n){ S.days = S.days || {}; const k = dayKey(); S.days[k] = (S.days[k] || 0) + n; }
 window.QBAPP = {
-  get S(){ return S; }, Q, byId, D, UNIT_GROUPS, TYPE_NAME, EXAM_FULL, EXAM_SHORT, IS_KICE,
+  get S(){ return S; }, Q, byId, D, UNIT_GROUPS, TYPE_NAME, EXAM_FULL, EXAM_SHORT, IS_KICE, EXAM_ORDER,
+  KOR, SUB, SUBJ_NAME, P, passOf, passHTML, pct, SCORES, YEARS,
   imgSrc, isShort, ansText, unitName, unitShort, groupOfUnit, qTitle, srcSheet, hakOf,
   icon, esc, nf, toast, save, showTab, openViewer, refreshCard, enc, shuffle, dayKey, markDay,
   setBasket(ids){ S.basket = ids.slice(); basketChanged(); changed(); },
+  renderHome(){ if (current === 'home') renderHome(); },
 };
 
+/* ================= 홈 (과목 대시보드) ================= */
+const PERIOD = `${Y0}–${Y1}년`;
+const EXAMS_TXT = KOR ? '수능 · 6월 · 9월 모의평가' : '수능 · 6월 · 9월 모의평가 · 3월 학력평가';
+function papersList(){
+  const m = new Map();
+  for (const q of Q) {
+    const k = q.year * 10 + EXAM_ORDER[q.exam];
+    if (!m.has(k)) m.set(k, {year: q.year, exam: q.exam, n: 0, done: 0, types: new Set()});
+    const v = m.get(k); v.n++; v.types.add(q.type); if (S.myAns[q.id] !== undefined || S.status[q.id]) v.done++;
+  }
+  return [...m.entries()].sort((a,b) => b[0] - a[0]).map(x => x[1]);
+}
+function renderHome(){
+  const ST = window.STUDY;
+  const sk = ST ? ST.streak() : 0;
+  $('#homeHero').innerHTML = `<div><h1>${KOR ? '국어 기출, 오늘도 한 지문씩' : '수학 기출, 오늘도 한 문제씩'}</h1>
+      <p>${PERIOD} ${EXAMS_TXT} · ${nf(Q.length)}문항${KOR ? ` · 지문 ${nf(P.length)}개` : ''}</p></div>
+    <div class="hh-r"><span class="streak" title="연속 학습"><span class="flame${sk ? ' on' : ''}">${icon('flame')}</span><b>${sk}</b>일 연속</span>
+      <a class="btn btn-secondary btn-sm" href="./">${icon('swap')}과목 바꾸기</a></div>`;
+  $('#homeTop').innerHTML = S.session ? `<div class="banner"><div class="b-ic">${icon('clock')}</div>
+      <div class="b-txt"><b>풀던 문제가 있어요 · ${esc(S.session.title)}</b><span>${S.session.ids.length}문항 중 ${Object.keys(S.session.answers).length}문항 풀었어요</span></div>
+      <div class="b-act"><button class="btn btn-primary" data-home="resume">이어서 풀기</button></div></div>` : '';
+  const days = S.days || {}, today = days[dayKey()] || 0;
+  const sv = Object.entries(S.status).filter(([id]) => byId.has(id)).map(x => x[1]);
+  const o = sv.filter(v => v === 'o').length, x = sv.filter(v => v === 'x').length, rv = sv.filter(v => v === 'x' || v === 'r').length;
+  $('#homeKpis').innerHTML = [
+    ['오늘 푼 문제', today, '문제', today ? '좋아요, 계속 가 볼까요?' : '오늘의 문제로 시작해 보세요'],
+    ['푼 문항', nf(Object.keys(S.myAns).filter(id => byId.has(id)).length), '개', `전체 ${nf(Q.length)}문항 중`],
+    ['정답률', o + x ? Math.round(o / (o + x) * 100) : '-', o + x ? '%' : '', o + x ? `맞음 ${o} · 틀림 ${x}` : '문제를 풀면 계산돼요'],
+    ['복습할 문제', rv, '개', '틀림 + 다시 보기'],
+  ].map(([k,v,u,s2]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}${u ? `<small>${u}</small>` : ''}</div><div class="s">${esc(s2)}</div></div>`).join('');
+  const dq = ST && ST.dailyQ();
+  $('#homeTiles').innerHTML = [
+    ['c1', 'sparkle', '오늘의 문제', dq ? (S.myAns[dq.id] !== undefined ? '오늘 문제를 풀었어요 · 다시 보기' : `${qTitle(dq)} · ${dq.score}점`) : '', 'daily'],
+    ['c2', 'dice', '무작위 연습', KOR ? '단원 · 배점을 골라 지문 세트로 연습해요' : '단원 · 배점을 골라 10문제씩 연습해요', 'study'],
+    ['c3', 'doc', '시험지 만들기', S.basket.length ? `담은 문항 ${S.basket.length}개 · 이어서 만들기` : '원하는 문항으로 A4 시험지를 만들어요', 'builder'],
+    ['c4', 'chart', '출제 경향', '연도별로 어떤 단원이 나왔는지 봐요', 'stats'],
+  ].map(([c, ic, t, d, go]) => `<button class="tile ${c}" data-home="${go}"><span class="t-ic">${icon(ic)}</span><b>${t}</b><span class="d">${esc(d)}</span></button>`).join('');
+  const papers = papersList().slice(0, UNIT_GROUPS.length <= 6 ? 10 : 7);
+  $('#homeRecent').innerHTML = `<div class="panel-title-row"><h2 class="panel-title">최근 시험 바로 풀기</h2><button class="link" data-tab="browse">모든 문항 ${icon('right')}</button></div>
+    <div class="paper-list">${papers.map(v => `<button data-paper="${v.year}-${v.exam}">
+      <span class="pl-ic${v.exam === 0 ? ' s' : ''}">${EXAM_SHORT[v.exam]}</span>
+      <span class="pl-t"><b>${hakOf({year: v.year, exam: v.exam})}학년도 ${EXAM_FULL[v.exam]}</b><span>${v.year}년 시행 · ${[...v.types].sort((a,b) => a - b).map(t => TYPE_NAME[t]).join(' · ')}</span></span>
+      <span class="pl-p">${v.done ? `${v.done}/${v.n} 풀이` : `${v.n}문항`}</span></button>`).join('')}</div>`;
+  const prog = (units, name, attr) => {
+    const qs = Q.filter(q => units.includes(q.unit)); if (!qs.length) return '';
+    const oo = qs.filter(q => S.status[q.id] === 'o').length, xx = qs.filter(q => S.status[q.id] === 'x' || S.status[q.id] === 'r').length;
+    return `<button class="prog" ${attr} title="${esc(name)} · ${qs.length}문항">
+      <span class="p-n">${esc(name)}</span><span class="p-b"><i style="width:${oo / qs.length * 100}%;background:var(--green)"></i><i style="width:${xx / qs.length * 100}%;background:var(--red)"></i></span>
+      <span class="p-v">${oo + xx}/${nf(qs.length)}</span></button>`;
+  };
+  // 국어처럼 큰 단원이 적으면 세부 단원까지 보여 줘요
+  const detail = UNIT_GROUPS.length <= 6;
+  $('#homeUnits').innerHTML = `<div class="panel-title-row"><h2 class="panel-title">단원별 진도</h2><span class="muted small">맞음 · 틀림 기준</span></div>
+    <div class="prog-list">${UNIT_GROUPS.map((g, gi) => detail
+      ? `<div class="prog-g">${esc(g.name)}</div>` + g.units.map(u => prog([u], unitName(u), `data-unit="${u}"`)).join('')
+      : prog(g.units, g.name, `data-unitg="${gi}"`)).join('')}</div>`;
+}
+$('#tab-home').addEventListener('click', e => {
+  const h = e.target.closest('[data-home]'), pp = e.target.closest('[data-paper]'), ug = e.target.closest('[data-unitg]');
+  if (h) {
+    const v = h.dataset.home;
+    if (v === 'daily' && window.STUDY) return window.STUDY.daily();
+    if (v === 'resume' && window.STUDY) return window.STUDY.resume();
+    return showTab(v);
+  }
+  if (pp) {
+    const [y, ex] = pp.dataset.paper.split('-').map(Number);
+    F = F0(); F.yFrom = F.yTo = y; F.exams = [ex];
+    sortMode = 'old'; S.prefs.sort = sortMode; $('#sort').value = sortMode;
+    showTab('browse'); changed(); return;
+  }
+  if (ug) { F = F0(); F.units = [...UNIT_GROUPS[+ug.dataset.unitg].units]; showTab('browse'); changed(); return; }
+  const u1 = e.target.closest('[data-unit]');
+  if (u1) { F = F0(); F.units = [+u1.dataset.unit]; showTab('browse'); changed(); }
+});
+
 /* ---------------- start ---------------- */
+document.title = `기출각 ${SUBJ_NAME} · 기출 풀다 보면, 1등급 각`;
+$('#subjName').textContent = SUBJ_NAME;
+$('#browseDesc').textContent = `${PERIOD} ${EXAMS_TXT} ${SUBJ_NAME}`;
+$('#q').placeholder = KOR ? '문제 · 지문 속 낱말로 검색해 보세요  예) 화자, 서술자, 음운' : '문제 속 낱말로 검색해 보세요  예) 정규분포, 넓이, 수직선';
+$('#stTop').textContent = TOP + '점';
+$('#footSrc').textContent = KOR
+  ? `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(${PERIOD} 시행) 국어 영역 문제지와 정답표. 문항의 저작권은 한국교육과정평가원에 있어요.`
+  : `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(2013–2026년 시행), 시도교육청 3월 전국연합학력평가(2013–2026년 시행) 문제지와 정답표. 문항의 저작권은 각 출제 기관에 있어요.`;
 $('#totalCount').textContent = nf(Q.length);
 basketChanged();
 changed();
-showTab(S.prefs.tab || 'browse');
+showTab('home');
 readHash();
 addEventListener('hashchange', readHash);
 })();
