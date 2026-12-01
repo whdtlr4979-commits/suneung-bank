@@ -14,7 +14,7 @@ function st(){
   S.days = S.days || {}; S.history = S.history || [];
   const pp = S.prefs.prac || {};
   S.prefs.prac = {groups: pp.groups || [], scores: pp.scores || [], fresh: !!pp.fresh};   // 무작위 연습: 단원 · 배점 · 안 푼 문제만
-  S.prefs.mock = Object.assign(A().KOR ? {elective: 5, scope: 'new'} : {elective: 6, scope: 'kice'}, S.prefs.mock || {});
+  S.prefs.mock = Object.assign(A().ENG ? {scope: 'new'} : A().KOR ? {elective: 5, scope: 'new'} : {elective: 6, scope: 'kice'}, S.prefs.mock || {});
   return S;
 }
 function streak(){
@@ -28,14 +28,15 @@ const isElective = q => q.type >= 5;
 
 /* ---------- 문제 고르기 ---------- */
 function dailyQ(){
-  const { Q, KOR } = A();
-  const pool = KOR ? Q.filter(q => q.year >= 2016) : Q.filter(q => q.year >= 2021 && q.type === 4 && q.score >= 3);
+  const { Q, KOR, ENG } = A();
+  const pool = ENG ? Q.filter(q => !A().isListen(q)) : KOR ? Q.filter(q => q.year >= 2016) : Q.filter(q => q.year >= 2021 && q.type === 4 && q.score >= 3);
   return pool[hash('daily-' + A().dayKey()) % pool.length];
 }
 const PRACTICE_COUNT = 10;
 function practicePool(p){
   const { Q } = A(), S = st();
   return Q.filter(q => {
+    if (A().isListen(q)) return false;                 // 영어 듣기는 음성이 없어 빼요
     if (p.groups.length && !p.groups.includes(A().groupOfUnit(q.unit))) return false;
     if (p.scores.length && !p.scores.includes(q.score)) return false;
     if (p.fresh && (S.myAns[q.id] !== undefined || S.status[q.id])) return false;
@@ -52,7 +53,7 @@ function pickSpread(pool, n){
 }
 /* 국어: 같은 지문의 문항이 이어지게 순서를 맞춰요 (처음 나온 순서 유지) */
 function groupByPassage(qs){
-  if (!A().KOR) return qs;
+  if (!A().PS) return qs;
   const order = new Map(); qs.forEach((q, i) => { const k = q.p >= 0 ? 'p' + q.p : 'q' + i; if (!order.has(k)) order.set(k, []); order.get(k).push(q); });
   return [...order.values()].flatMap(arr => arr.sort((a, b) => a.num - b.num));
 }
@@ -133,7 +134,7 @@ window.renderStudy = function(){
   $('#studyTop').innerHTML = top;
 
   // 오늘의 문제
-  const dq = dailyQ(), dDone = S.myAns[dq.id] !== undefined, dOk = S.myAns[dq.id] === dq.ans;
+  const dq = dailyQ(), dDone = S.myAns[dq.id] !== undefined, dOk = A().isRight(dq, S.myAns[dq.id]);
   $('#daily').innerHTML = `<div class="card-head"><span class="eyebrow">${icon('sparkle')}오늘의 문제</span><span class="muted">${A().dayKey().replace(/-/g, '. ')}.</span></div>
     <div class="daily-body">
       <button class="daily-thumb" data-act="daily" aria-label="오늘의 문제 풀기"><img src="${A().imgSrc(dq)}" alt="" loading="lazy"></button>
@@ -163,17 +164,22 @@ window.renderStudy = function(){
   // 무작위 연습
   const p = S.prefs.prac, pool = practicePool(p), { UNIT_GROUPS } = A();
   const chip = (act, v, on, label) => `<button class="preset${on ? ' on' : ''}" data-act="${act}" data-v="${v}">${label}</button>`;
-  const groupsShown = UNIT_GROUPS.map((g, i) => ({g, i})).filter(({i}) => i < 12);
+  const groupsShown = UNIT_GROUPS.map((g, i) => ({g, i})).filter(({g, i}) => i < 12 && !(A().ENG && g.name === '듣기'));
   $('#practiceCard').innerHTML = `<div class="card-head"><span class="eyebrow">${icon('dice')}무작위 연습</span></div>
-    <p class="muted small mb12">${A().KOR ? '단원과 배점을 고르면 지문 세트로 10문제 안팎을 뽑아요. 한 문제씩 풀고 바로 채점해요.' : '단원과 배점을 고르면 10문제를 무작위로 뽑아요. 한 문제씩 풀고 바로 채점해요.'}</p>
-    <div class="opt"><div class="opt-k">단원</div><div class="presets">${chip('p-group', 'all', !p.groups.length, '전체')}${groupsShown.map(({g, i}) => chip('p-group', i, p.groups.includes(i), esc(g.name))).join('')}</div></div>
+    <p class="muted small mb12">${A().ENG ? '유형과 배점을 고르면 읽기 문제 10문제 안팎을 뽑아요(듣기는 음성이 없어 빼요). 한 문제씩 풀고 바로 채점해요.' : A().KOR ? '단원과 배점을 고르면 지문 세트로 10문제 안팎을 뽑아요. 한 문제씩 풀고 바로 채점해요.' : '단원과 배점을 고르면 10문제를 무작위로 뽑아요. 한 문제씩 풀고 바로 채점해요.'}</p>
+    <div class="opt"><div class="opt-k">${A().ENG ? '유형' : '단원'}</div><div class="presets">${chip('p-group', 'all', !p.groups.length, '전체')}${groupsShown.map(({g, i}) => chip('p-group', i, p.groups.includes(i), esc(g.name))).join('')}</div></div>
     <div class="opt"><div class="opt-k">배점</div><div class="presets">${chip('p-score', 'all', !p.scores.length, '전체')}${A().SCORES.map(s => chip('p-score', s, p.scores.includes(s), s + '점')).join('')}</div></div>
     <label class="switch-row"><span>아직 안 푼 문제만</span><input type="checkbox" class="switch" data-act="p-fresh" ${p.fresh ? 'checked' : ''}></label>
     <div class="card-foot"><span class="muted small">뽑을 수 있는 문제 ${nf(pool.length)}개</span><button class="btn btn-primary btn-lg" data-act="p-start" ${pool.length ? '' : 'disabled'}>${icon('play')}시작하기</button></div>`;
 
   // 실전 모의고사
   const m = S.prefs.mock;
-  if (A().KOR) $('#examCard').innerHTML = `<div class="card-head"><span class="eyebrow">${icon('clock')}실전 모의고사</span></div>
+  if (A().ENG) $('#examCard').innerHTML = `<div class="card-head"><span class="eyebrow">${icon('clock')}실전 모의고사</span></div>
+    <p class="muted small mb12">실제 수능 영어 한 회분의 읽기 문항(18~45번)을 그대로 풀어요. 듣기는 음성이 없어 빼고, 시간은 읽기에 맞춰 45분이에요.</p>
+    <div class="opt"><div class="opt-k">출제 범위</div><div class="seg seg-full"><button data-act="m-scope" data-v="new" class="${m.scope === 'new' ? 'on' : ''}">2015학년도 이후</button><button data-act="m-scope" data-v="all" class="${m.scope === 'all' ? 'on' : ''}">A · B형 포함 전체</button></div></div>
+    <ul class="exam-facts"><li>${icon('clock')}45분 · 시간이 끝나면 자동으로 제출돼요</li><li>${icon('check')}읽기 28문항 · 맞힌 배점으로 채점</li><li>${icon('repeat')}풀 때마다 다른 회차가 나와요</li></ul>
+    <div class="card-foot"><span></span><button class="btn btn-primary btn-lg" data-act="m-start">${icon('play')}시험 시작</button></div>`;
+  else if (A().KOR) $('#examCard').innerHTML = `<div class="card-head"><span class="eyebrow">${icon('clock')}실전 모의고사</span></div>
     <p class="muted small mb12">실제 수능 · 모의평가 시험지 한 회분을 무작위로 골라 그대로 풀어요. 지금 체제는 공통 1~34번 + 선택 35~45번이에요.</p>
     <div class="opt"><div class="opt-k">선택과목</div><div class="seg seg-full">${[[4, '화법과 작문'], [5, '언어와 매체']].map(([t, l]) => `<button data-act="m-el" data-v="${t}" class="${m.elective === t ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <div class="opt"><div class="opt-k">출제 범위</div><div class="seg seg-full"><button data-act="m-scope" data-v="new" class="${m.scope === 'new' ? 'on' : ''}">2022학년도 이후</button><button data-act="m-scope" data-v="all" class="${m.scope === 'all' ? 'on' : ''}">2014학년도부터 전체</button></div></div>
@@ -221,11 +227,17 @@ document.addEventListener('click', e => {
     case 'm-el': m.elective = +v; break;
     case 'm-scope': m.scope = v; break;
     case 'p-start': {
-      const qs = A().KOR ? pickSets(practicePool(p), PRACTICE_COUNT) : pickSpread(practicePool(p), PRACTICE_COUNT);
+      const qs = A().PS ? pickSets(practicePool(p), PRACTICE_COUNT) : pickSpread(practicePool(p), PRACTICE_COUNT);
       if (!qs.length) return A().toast('조건에 맞는 문제가 없어요');
       return start('practice', '무작위 연습', qs);
     }
     case 'm-start': {
+      if (A().ENG) {
+        const papers = [...new Set(A().Q.filter(q => m.scope === 'all' || q.year >= 2014).map(q => q.year + '-' + q.type))];
+        const [y, t] = papers[Math.floor(Math.random() * papers.length)].split('-').map(Number);
+        const qs = A().Q.filter(q => q.year === y && q.type === t && !A().isListen(q)).sort((a, b) => a.num - b.num);
+        return start('exam', `실전 모의고사 · ${y + 1}학년도 수능 ${A().TYPE_NAME[t]} 읽기`, qs, 45 * 60);
+      }
       if (A().KOR) {
         const { qs, paper, types } = buildKorMock(m.elective, m.scope);
         if (!qs.length) return A().toast('시험지를 찾지 못했어요');
@@ -242,7 +254,7 @@ document.addEventListener('click', e => {
     }
     case 'weak': {
       const k = +v, pool = A().Q.filter(q => A().groupOfUnit(q.unit) === k && S.status[q.id] !== 'o');
-      return start('weak', `약한 단원 · ${A().UNIT_GROUPS[k].name}`, A().KOR ? pickSets(pool, 10) : A().shuffle(pool.slice()).slice(0, 10));
+      return start('weak', `약한 단원 · ${A().UNIT_GROUPS[k].name}`, A().PS ? pickSets(pool, 10) : A().shuffle(pool.slice()).slice(0, 10));
     }
     case 'inc-practice': case 'inc-exam': {
       const qs = incoming.ids.map(id => A().byId.get(id)).filter(Boolean), t = incoming.title || '선생님이 보낸 문제';
@@ -296,11 +308,11 @@ function renderQ(){
   const done = Object.keys(s.answers).length;
   $('#solveTitle').textContent = `${s.title} · ${s.i + 1} / ${n}`;
   $('#sBar').style.width = `${(timed(s) ? done : s.i + (checked ? 1 : 0)) / n * 100}%`;
-  const sa = isShort(q), ok = mine === q.ans;
+  const sa = isShort(q), ok = A().isRight(q, mine);
   const choices = sa ? `<form class="sa-row" id="sSA" autocomplete="off"><input class="input" id="sSAin" inputmode="numeric" maxlength="4" placeholder="답을 입력하세요" value="${mine !== undefined ? mine : ''}" ${checked ? 'disabled' : ''}><button class="btn btn-primary" ${checked ? 'disabled' : ''}>${timed(s) ? '저장' : '채점'}</button></form>`
     : `<div class="choice-row big" id="sChoices">${CIRC.map((c, i) => { const v = i + 1; let cls = '';
         if (timed(s)) cls = mine === v ? 'picked' : '';
-        else if (checked) cls = mine === v ? (v === q.ans ? 'right' : 'wrong') : (v === q.ans ? 'answer' : '');
+        else if (checked) cls = mine === v ? (A().isRight(q, v) ? 'right' : 'wrong') : (A().isRight(q, v) ? 'answer' : '');
         return `<button data-c="${v}" class="${cls}" ${checked ? 'disabled' : ''} aria-label="${v}번">${c}</button>`; }).join('')}</div>`;
   let feedback = '';
   if (checked) feedback = mine === undefined ? `<div class="v-result info">정답은 <b>${esc(ansText(q))}</b> · 복습 목록에 넣었어요</div>`
@@ -315,7 +327,7 @@ function renderQ(){
     : `<div class="s-btns">${checked ? `<button class="btn btn-secondary" data-act="viewq">${icon('expand')}문항 크게</button><button class="btn btn-primary grow" data-nav="1">${last ? '결과 보기' : '다음 문제'}${icon('right')}</button>`
       : `<button class="btn btn-ghost grow" data-act="reveal">모르겠어요 · 정답 보기</button>`}</div>`;
   const prev = s.i > 0 ? A().byId.get(s.ids[s.i - 1]) : null, samePass = prev && q.p >= 0 && prev.p === q.p;
-  $('#sBody').innerHTML = `<div class="s-stage"><div class="paper">${A().passHTML(q, samePass)}<img src="${imgSrc(q)}" alt="${esc(qTitle(q))} 문제"${A().KOR ? ` style="width:${A().pct(q.w)}"` : ''}></div></div>
+  $('#sBody').innerHTML = `<div class="s-stage"><div class="paper">${A().passHTML(q, samePass)}<img src="${imgSrc(q)}" alt="${esc(qTitle(q))} 문제"${A().PS ? ` style="width:${A().pct(q.w)}"` : ''}></div></div>
     <aside class="s-panel">${meta}<div class="v-label">${sa ? '답 (단답형)' : '답 고르기'}</div>${choices}${feedback}${nav}
     <div class="kbd-hint hide-sm">${sa ? '<kbd>Enter</kbd> 채점' : '<kbd>1</kbd>~<kbd>5</kbd> 답 고르기'} ${timed(s) ? '<kbd>←</kbd><kbd>→</kbd> 이동' : '<kbd>Enter</kbd> 다음'} <kbd>Esc</kbd> 나가기</div></aside>`;
   $('.s-stage').scrollTop = 0;
@@ -330,7 +342,7 @@ function choose(v){
 }
 function record(q, v){
   const S = st();
-  S.myAns[q.id] = v; S.status[q.id] = v === q.ans ? 'o' : 'x';
+  S.myAns[q.id] = v; S.status[q.id] = A().isRight(q, v) ? 'o' : 'x';
   A().markDay(1); A().refreshCard(q.id);
 }
 function move(d){
@@ -342,7 +354,7 @@ function finish(){
   const S = st(), s = S.session; if (!s) return;
   const qs = s.ids.map(id => A().byId.get(id)).filter(Boolean);
   if (timed(s)) qs.forEach(q => { if (s.answers[q.id] !== undefined) record(q, s.answers[q.id]); });
-  const correct = qs.filter(q => s.answers[q.id] === q.ans);
+  const correct = qs.filter(q => A().isRight(q, s.answers[q.id]));
   const h = {mode: s.limit && s.mode !== 'shared' ? 'exam' : s.mode, title: s.title, date: A().dayKey(), n: qs.length, correct: correct.length,
     score: correct.reduce((a, q) => a + q.score, 0), total: qs.reduce((a, q) => a + q.score, 0),
     sec: Math.min((Date.now() - s.start) / 1000, s.limit || Infinity), ids: s.ids, answers: s.answers};
@@ -355,7 +367,7 @@ function showResult(h, fromHistory){
   const { esc, icon, byId, ansText, unitShort, srcSheet, nf } = A();
   if (fromHistory) { $('#solve').classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
   const qs = h.ids.map(id => byId.get(id)).filter(Boolean);
-  const wrong = qs.filter(q => h.answers[q.id] !== q.ans);
+  const wrong = qs.filter(q => !A().isRight(q, h.answers[q.id]));
   const pct = h.n ? Math.round(h.correct / h.n * 100) : 0;
   const msg = pct === 100 ? '완벽해요!' : pct >= 80 ? '훌륭해요' : pct >= 50 ? '좋아요, 조금만 더!' : '틀린 문제를 다시 풀어 봐요';
   $('#solveTitle').textContent = `${h.title} · 결과`; $('#sBar').style.width = '100%'; $('#sTimer').innerHTML = '';
@@ -370,7 +382,7 @@ function showResult(h, fromHistory){
         </div></div>
     </div>
     <div class="r-table"><div class="r-row r-head"><span>번호</span><span>출처 · 단원</span><span>내 답</span><span>정답</span><span></span></div>
-    ${qs.map((q, i) => { const a = h.answers[q.id], ok = a === q.ans; return `<button class="r-row ${ok ? 'ok' : 'no'}" data-r="view" data-v="${i}">
+    ${qs.map((q, i) => { const a = h.answers[q.id], ok = A().isRight(q, a); return `<button class="r-row ${ok ? 'ok' : 'no'}" data-r="view" data-v="${i}">
         <span class="r-n">${i + 1}</span><span class="r-src"><b>${esc(srcSheet(q))}</b><span>${esc(unitShort(q.unit))} · ${q.score}점</span></span>
         <span class="r-a">${a === undefined ? '-' : esc(A().isShort(q) ? String(a) : CIRC[a - 1])}</span><span class="r-a">${esc(ansText(q))}</span>
         <span class="r-mark">${icon(ok ? 'check' : 'x')}</span></button>`; }).join('')}</div></div>`;

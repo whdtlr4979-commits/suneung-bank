@@ -1,8 +1,9 @@
 (function(){
 'use strict';
 const D = window.QB;
-const SUB = D.subject || 'math', KOR = SUB === 'kor';
-const SUBJ_NAME = KOR ? '국어' : '수학';
+const SUB = D.subject || 'math', KOR = SUB === 'kor', ENG = SUB === 'eng';
+const PS = KOR || ENG;                     // 지문(공통 지시문)이 있는 과목
+const SUBJ_NAME = {kor:'국어', eng:'영어', math:'수학'}[SUB];
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -25,13 +26,14 @@ const Q = D.rows.map((r,i) => ({
 /* 국어 지문: 한 지문은 단(段) 단위로 자른 그림 여러 장이에요 */
 const P = (D.passages || []).map((r,i) => ({i, id:r[0], year:+r[0].slice(0,4), a:r[1], b:r[2], segs:r[3].map(([f,w,h]) => ({f,w,h})), hb:r[4], text:r[5] || ''}));
 const passOf = q => q && q.p >= 0 ? P[q.p] : null;
-const passSrc = (p, s) => `img/kor/${p.year}/${s.f}`;
+const passSrc = (p, s) => `img/${SUB}/${p.year}/${s.f}`;
 const byId = new Map(Q.map(q => [q.id, q]));
+const EXAMS_IN = new Set(Q.map(q => q.exam));          // 이 과목에 있는 시험만 보여요
 const YEARS = [...new Set(Q.map(q => q.year))].sort((a,b) => a-b);
 const Y0 = YEARS[0], Y1 = YEARS[YEARS.length-1];
 const MAXW = Math.max(...Q.map(q => q.w), ...P.flatMap(p => p.segs.map(s => s.w)));
 const UNITS = D.units;
-const UNIT_GROUPS = KOR ? D.groups.map(([name, us]) => ({name, units: us.map(u => UNITS.indexOf(u))})) : [
+const UNIT_GROUPS = PS ? D.groups.map(([name, us]) => ({name, units: us.map(u => UNITS.indexOf(u))})) : [
   ['지수 · 로그', ['지수와로그','지수함수와로그함수']],
   ['삼각함수', ['삼각함수']],
   ['수열', ['수열']],
@@ -57,30 +59,36 @@ const UNIT_LABEL = {
 const unitName = u => UNIT_LABEL[UNITS[u]] || UNITS[u];
 const unitShort = u => unitName(u).replace(/ \(.+\)$/, '');
 const groupOfUnit = u => UNIT_GROUPS.findIndex(g => g.units.includes(u));
-const TYPE_GROUPS = KOR ? [['2021년 이후', [3,4,5]], ['2016–2020년', [2]], ['2013–2015년', [0,1]]]
+const TYPE_GROUPS = ENG ? [['2014년 이후', [2]], ['2013년', [0,1]]]
+  : KOR ? [['2021년 이후', [3,4,5]], ['2016–2020년', [2]], ['2013–2015년', [0,1]]]
   : [['2021년 이후', [4,5,6,7]], ['2016–2020년', [2,3]], ['2013–2015년', [0,1]]];
-const TYPE_NAME = KOR ? ['국어 A형','국어 B형','국어','공통','화법과 작문','언어와 매체']
+const TYPE_NAME = ENG ? ['영어 A형','영어 B형','영어'] : KOR ? ['국어 A형','국어 B형','국어','공통','화법과 작문','언어와 매체']
   : ['수학 A형','수학 B형','가형','나형','공통','확률과 통계','미적분','기하'];
-const isShort = q => !KOR && (q.year <= 2020 ? q.num >= 22 : (q.type === 4 ? q.num >= 16 : q.num >= 29));
-const imgSrc = q => KOR ? `img/kor/${q.year}/${q.id}.png` : `img/${q.year}/${q.id}.png`;
-const SCORES = KOR ? [2,3] : [2,3,4], TOP = SCORES[SCORES.length - 1];
-const MAXNUM = KOR ? 45 : 30;
-const NUM_PRESETS = KOR ? [['전체',1,45],['1–17번',1,17],['18–34번',18,34],['35–45번',35,45]] : [['전체',1,30],['1–10번',1,10],['11–20번',11,20],['21–30번',21,30]];
+const isShort = q => !PS && (q.year <= 2020 ? q.num >= 22 : (q.type === 4 ? q.num >= 16 : q.num >= 29));
+const imgSrc = q => PS ? `img/${SUB}/${q.year}/${q.id}.png` : `img/${q.year}/${q.id}.png`;
+const SCORES = PS ? [2,3] : [2,3,4], TOP = SCORES[SCORES.length - 1];
+const MAXNUM = PS ? 45 : 30;
+/* 영어 듣기: 2014학년도(2013년 시행) A·B형은 1~22번, 그 뒤는 1~17번. 음성은 없어요 */
+const isListen = q => ENG && q.num <= (q.year === 2013 ? 22 : 17);
+const NUM_PRESETS = ENG ? [['전체',1,45],['듣기 1–17번',1,17],['읽기 18–45번',18,45],['장문 41–45번',41,45]] : KOR ? [['전체',1,45],['1–17번',1,17],['18–34번',18,34],['35–45번',35,45]] : [['전체',1,30],['1–10번',1,10],['11–20번',11,20],['21–30번',21,30]];
 /* 지문 그림 (보기 창 · 풀이 화면) */
 const pct = w => (w / MAXW * 100).toFixed(2) + '%';
 function passHTML(q, collapsed){
   const p = passOf(q); if (!p) return '';
   const imgs = p.segs.map(s => `<img src="${passSrc(p, s)}" alt="" style="width:${pct(s.w)}" loading="lazy">`).join('');
-  const label = `<span>지문 [${p.a}～${p.b}]</span>`;
+  const short = p.segs.reduce((a, s) => a + s.h, 0) < 260;     // 한두 줄짜리는 여러 문항의 공통 지시문
+  const label = `<span>${short ? '공통 지시문' : '지문'} [${p.a}～${p.b}]</span>`;
   return collapsed ? `<details class="pass-box"><summary class="pass-label">${label}<span class="tg">지문 다시 보기</span></summary>${imgs}</details>`
     : `<div class="pass-box"><div class="pass-label">${label}</div>${imgs}</div>`;
 }
 const CIRCLED = ['①','②','③','④','⑤'];
-const ansText = q => isShort(q) ? String(q.ans) : CIRCLED[q.ans - 1];
+/* 복수 정답(예: [4,5])도 맞게 채점해요 */
+const isRight = (q, v) => v !== undefined && (Array.isArray(q.ans) ? q.ans.includes(v) : v === q.ans);
+const ansText = q => Array.isArray(q.ans) ? q.ans.map(a => CIRCLED[a - 1]).join(', ') : isShort(q) ? String(q.ans) : CIRCLED[q.ans - 1];
 
 /* ---------------- storage ---------------- */
-const KEY = KOR ? 'qbank.kor.v1' : 'qbank.v1';
-const DEF_SETTINGS = {style:'csat', title:'실전 모의고사 문제지', sub:'', time:'', area: SUBJ_NAME + ' 모의고사', cols:'2', perCol: KOR ? '0' : '2', gap: KOR ? 's' : 'm', renum:true, labels:!KOR, source:true, name:true, key:true, keyAns:true};
+const KEY = PS ? `qbank.${SUB}.v1` : 'qbank.v1';
+const DEF_SETTINGS = {style:'csat', title:'실전 모의고사 문제지', sub:'', time:'', area: SUBJ_NAME + ' 모의고사', cols:'2', perCol: PS ? '0' : '2', gap: PS ? 's' : 'm', renum:true, labels:!PS, source:true, name:true, key:true, keyAns:true};
 let S = {basket:[], fav:{}, status:{}, notes:{}, myAns:{}, sets:[], settings:{...DEF_SETTINGS}, prefs:{}};
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e) {}
 S.settings = Object.assign({...DEF_SETTINGS}, S.settings || {});
@@ -183,7 +191,7 @@ function toggleIn(arr, v){ const i = arr.indexOf(v); if (i >= 0) arr.splice(i,1)
 /* quick toggles (exam / score) */
 function renderToggles(){
   const ce = countBy('exam', q => q.exam), cs = countBy('score', q => q.score);
-  const ex = EXAM_FULL.map((n,i) => `<button class="toggle${F.exams.includes(i)?' on':''}" data-exam="${i}" aria-pressed="${F.exams.includes(i)}">${n}<span class="n">${nf(ce.get(i)||0)}</span></button>`).join('');
+  const ex = EXAM_FULL.map((n,i) => !EXAMS_IN.has(i) ? '' : `<button class="toggle${F.exams.includes(i)?' on':''}" data-exam="${i}" aria-pressed="${F.exams.includes(i)}">${n}<span class="n">${nf(ce.get(i)||0)}</span></button>`).join('');
   const sc = SCORES.map(s => `<button class="toggle${F.scores.includes(s)?' on':''}" data-score="${s}" aria-pressed="${F.scores.includes(s)}">${s}점<span class="n">${nf(cs.get(s)||0)}</span></button>`).join('');
   $('#qb-exam').innerHTML = ex; $('#mq-exam').innerHTML = ex;
   $('#qb-score').innerHTML = sc; $('#mq-score').innerHTML = sc;
@@ -426,9 +434,9 @@ function renderViewer(){
   $('#vCount').textContent = `${nf(vIdx + 1)} / ${nf(vList.length)}`;
   $('#vEyebrow').textContent = IS_KICE(q.exam) ? `${q.year}년 시행 · ${q.year + 1}학년도` : (q.year === 2020 ? '2020년 4월 시행(코로나로 연기) · 시도교육청 주관' : `${q.year}년 3월 시행 · 시도교육청 주관`);
   $('#vTitle').textContent = `${EXAM_FULL[q.exam]} ${TYPE_NAME[q.type]} ${q.num}번`;
-  $('#vTags').innerHTML = `<span class="tag tag-s${q.score}">${q.score}점</span><span class="tag tag-gray">${esc(unitName(q.unit))}</span>${KOR ? (passOf(q) ? `<span class="tag tag-gray">지문 [${passOf(q).a}～${passOf(q).b}]</span>` : '') : `<span class="tag tag-gray">${isShort(q) ? '단답형' : '5지선다형'}</span>`}`;
+  $('#vTags').innerHTML = `<span class="tag tag-s${q.score}">${q.score}점</span><span class="tag tag-gray">${esc(unitName(q.unit))}</span>${isListen(q) ? '<span class="tag tag-gray">음성 없음</span>' : ''}${PS ? (passOf(q) && !isListen(q) ? `<span class="tag tag-gray">지문 [${passOf(q).a}～${passOf(q).b}]</span>` : '') : `<span class="tag tag-gray">${isShort(q) ? '단답형' : '5지선다형'}</span>`}`;
   $('#vPass').innerHTML = passHTML(q);
-  $('#vImg').style.width = KOR ? pct(q.w) : '';
+  $('#vImg').style.width = PS ? pct(q.w) : '';
   $('#vImg').src = imgSrc(q); $('#vImg').alt = `${hakOf(q)}학년도 ${EXAM_FULL[q.exam]} ${q.num}번 문제`;
   const inB = S.basket.includes(q.id);
   $('#vAdd').innerHTML = inB ? icon('check') + '시험지에 담겨 있어요' : icon('plus') + '시험지에 담기';
@@ -459,13 +467,13 @@ function renderAnswer(q){
   $$('#vChoices button').forEach(b => {
     const c = +b.dataset.c;
     b.className = '';
-    if (mine === c) b.classList.add(c === q.ans ? 'right' : 'wrong');
-    else if (shown && c === q.ans) b.classList.add('answer');
+    if (mine === c) b.classList.add(isRight(q, c) ? 'right' : 'wrong');
+    else if (shown && isRight(q, c)) b.classList.add('answer');
   });
   if (document.activeElement !== $('#vSAin')) $('#vSAin').value = sa && mine !== undefined ? mine : '';
   const r = $('#vResult');
   if (mine !== undefined) {
-    const ok = mine === q.ans;
+    const ok = isRight(q, mine);
     r.className = 'v-result ' + (ok ? 'ok' : 'no');
     r.innerHTML = ok ? `${icon('check')}정답이에요` : `${icon('x')}아쉬워요 · 정답은 <b>${esc(ansText(q))}</b>`;
   } else if (revealed.has(q.id)) {
@@ -476,7 +484,7 @@ function renderAnswer(q){
 function answer(n){
   const q = vList[vIdx]; if (!q || !Number.isFinite(n)) return;
   S.myAns[q.id] = n;
-  S.status[q.id] = n === q.ans ? 'o' : 'x';
+  S.status[q.id] = isRight(q, n) ? 'o' : 'x';
   markDay(1); save(); renderViewer(); refreshCard(q.id);
 }
 $('#vChoices').onclick = e => { const b = e.target.closest('button'); if (b) answer(+b.dataset.c); };
@@ -666,8 +674,8 @@ function layoutPages(qs, st){
   const G = geom(st), cols = +st.cols, innerW = PW - G.padX * 2;
   const colW = cols === 2 ? (innerW - G.colGap) / 2 : innerW;
   const k0 = Math.min(colW / MAXW, cols === 2 ? 1 : 0.62);
-  const srcH = st.source ? 16 : 0, per = KOR ? 0 : (+st.perCol || 0), gap = GAPS[st.gap] || 70;
-  const useLabels = !KOR && G.csat && st.labels;
+  const srcH = st.source ? 16 : 0, per = PS ? 0 : (+st.perCol || 0), gap = GAPS[st.gap] || 70;
+  const useLabels = !PS && G.csat && st.labels;
   const pages = []; let page = null, col = 0, used = 0;
   const colH = () => PH - G.padT - G.padB - G.foot - (pages.length === 1 ? G.head1 : G.headN);
   const newPage = () => { page = {cols: Array.from({length: cols}, () => [])}; pages.push(page); col = 0; used = 0; };
@@ -685,7 +693,7 @@ function layoutPages(qs, st){
   };
   let lastP = -1;
   qs.forEach((q, i) => {
-    if (KOR) {
+    if (PS) {
       if (q.p >= 0 && q.p !== lastP) {
         let j = i; while (j + 1 < qs.length && qs[j + 1].p === q.p) j++;
         const range = st.renum ? [i + 1, j + 1] : null;
@@ -743,7 +751,7 @@ function qBlock(it, st){
   if (st.renum) {
     const [x0,y0,x1,y1] = q.nb, bw = (x1 - x0) * k, bh = (y1 - y0) * k, fs = bh * 1.02;
     const est = fs * (0.5 * String(it.n).length + 0.27), sx = Math.min(1, (bw + 2) / est);
-    num = `<div class="num${KOR ? ' k' : ''}" style="left:${x0*k - 1}px;top:${y0*k - 1}px;width:${bw + 2}px;height:${bh + 2}px;font-size:${fs}px"><span style="display:inline-block;transform:scaleX(${sx.toFixed(3)});transform-origin:left center">${it.n}.</span></div>`;
+    num = `<div class="num${PS ? ' k' : ''}" style="left:${x0*k - 1}px;top:${y0*k - 1}px;width:${bw + 2}px;height:${bh + 2}px;font-size:${fs}px"><span style="display:inline-block;transform:scaleX(${sx.toFixed(3)});transform-origin:left center">${it.n}.</span></div>`;
   }
   const style = it.h ? `flex:none;height:${it.h}px` : (st.gap === 's' ? `flex:0 0 auto;margin-bottom:${GAPS.s}px` : '');
   return `<div class="qb" style="${style}">
@@ -963,7 +971,7 @@ function renderStats(){
   });
   const gc = new Map(); pool.forEach(q => { const gi = groupOfUnit(q.unit); gc.set(gi, (gc.get(gi)||0) + 1); });
   const top = [...gc].sort((a,b) => b[1] - a[1]);
-  const papers = new Set(pool.map(q => q.year + '-' + q.exam + '-' + (KOR ? (q.type < 3 ? q.type : 'n') : (q.type < 4 ? q.type : 'n')))).size;
+  const papers = new Set(pool.map(q => q.year + '-' + q.exam + '-' + (PS ? (KOR && q.type >= 3 ? 'n' : q.type) : (q.type < 4 ? q.type : 'n')))).size;
   const recent = pool.filter(q => q.year >= Y1 - 2); const rc = new Map(); recent.forEach(q => { const gi = groupOfUnit(q.unit); rc.set(gi, (rc.get(gi)||0) + 1); });
   const rtop = [...rc].sort((a,b) => b[1] - a[1])[0];
   $('#statCards').innerHTML = [
@@ -1033,8 +1041,8 @@ function dayKey(d = new Date()){ return `${d.getFullYear()}-${String(d.getMonth(
 function markDay(n){ S.days = S.days || {}; const k = dayKey(); S.days[k] = (S.days[k] || 0) + n; }
 window.QBAPP = {
   get S(){ return S; }, Q, byId, D, UNIT_GROUPS, TYPE_NAME, EXAM_FULL, EXAM_SHORT, IS_KICE, EXAM_ORDER,
-  KOR, SUB, SUBJ_NAME, P, passOf, passHTML, pct, SCORES, YEARS,
-  imgSrc, isShort, ansText, unitName, unitShort, groupOfUnit, qTitle, srcSheet, hakOf,
+  KOR, ENG, PS, isListen, SUB, SUBJ_NAME, P, passOf, passHTML, pct, SCORES, YEARS,
+  imgSrc, isShort, ansText, isRight, unitName, unitShort, groupOfUnit, qTitle, srcSheet, hakOf,
   icon, esc, nf, toast, save, showTab, openViewer, refreshCard, enc, shuffle, dayKey, markDay,
   setBasket(ids){ S.basket = ids.slice(); basketChanged(); changed(); },
   renderHome(){ if (current === 'home') renderHome(); },
@@ -1042,7 +1050,7 @@ window.QBAPP = {
 
 /* ================= 홈 (과목 대시보드) ================= */
 const PERIOD = `${Y0}–${Y1}년`;
-const EXAMS_TXT = KOR ? '수능 · 6월 · 9월 모의평가' : '수능 · 6월 · 9월 모의평가 · 3월 학력평가';
+const EXAMS_TXT = ENG ? '수능' : KOR ? '수능 · 6월 · 9월 모의평가' : '수능 · 6월 · 9월 모의평가 · 3월 학력평가';
 function papersList(){
   const m = new Map();
   for (const q of Q) {
@@ -1055,8 +1063,8 @@ function papersList(){
 function renderHome(){
   const ST = window.STUDY;
   const sk = ST ? ST.streak() : 0;
-  $('#homeHero').innerHTML = `<div><h1>${KOR ? '국어 기출, 오늘도 한 지문씩' : '수학 기출, 오늘도 한 문제씩'}</h1>
-      <p>${PERIOD} ${EXAMS_TXT} · ${nf(Q.length)}문항${KOR ? ` · 지문 ${nf(P.length)}개` : ''}</p></div>
+  $('#homeHero').innerHTML = `<div><h1>${{kor:'국어 기출, 오늘도 한 지문씩', eng:'영어 기출, 오늘도 한 지문씩', math:'수학 기출, 오늘도 한 문제씩'}[SUB]}</h1>
+      <p>${PERIOD} ${EXAMS_TXT} · ${nf(Q.length)}문항${KOR ? ` · 지문 ${nf(P.length)}개` : ''}${ENG ? ' · 듣기 음성은 없어요' : ''}</p></div>
     <div class="hh-r"><span class="streak" title="연속 학습"><span class="flame${sk ? ' on' : ''}">${icon('flame')}</span><b>${sk}</b>일 연속</span>
       <a class="btn btn-secondary btn-sm" href="./">${icon('swap')}과목 바꾸기</a></div>`;
   $('#homeTop').innerHTML = S.session ? `<div class="banner"><div class="b-ic">${icon('clock')}</div>
@@ -1074,7 +1082,7 @@ function renderHome(){
   const dq = ST && ST.dailyQ();
   $('#homeTiles').innerHTML = [
     ['c1', 'sparkle', '오늘의 문제', dq ? (S.myAns[dq.id] !== undefined ? '오늘 문제를 풀었어요 · 다시 보기' : `${qTitle(dq)} · ${dq.score}점`) : '', 'daily'],
-    ['c2', 'dice', '무작위 연습', KOR ? '단원 · 배점을 골라 지문 세트로 연습해요' : '단원 · 배점을 골라 10문제씩 연습해요', 'study'],
+    ['c2', 'dice', '무작위 연습', ENG ? '유형 · 배점을 골라 읽기 문제로 연습해요' : KOR ? '단원 · 배점을 골라 지문 세트로 연습해요' : '단원 · 배점을 골라 10문제씩 연습해요', 'study'],
     ['c3', 'doc', '시험지 만들기', S.basket.length ? `담은 문항 ${S.basket.length}개 · 이어서 만들기` : '원하는 문항으로 A4 시험지를 만들어요', 'builder'],
     ['c4', 'chart', '출제 경향', '연도별로 어떤 단원이 나왔는지 봐요', 'stats'],
   ].map(([c, ic, t, d, go]) => `<button class="tile ${c}" data-home="${go}"><span class="t-ic">${icon(ic)}</span><b>${t}</b><span class="d">${esc(d)}</span></button>`).join('');
@@ -1121,11 +1129,18 @@ $('#tab-home').addEventListener('click', e => {
 document.title = `기출각 ${SUBJ_NAME} · 기출 풀다 보면, 1등급 각`;
 $('#subjName').textContent = SUBJ_NAME;
 $('#browseDesc').textContent = `${PERIOD} ${EXAMS_TXT} ${SUBJ_NAME}`;
-$('#q').placeholder = KOR ? '문제 · 지문 속 낱말로 검색해 보세요  예) 화자, 서술자, 음운' : '문제 속 낱말로 검색해 보세요  예) 정규분포, 넓이, 수직선';
+$('#q').placeholder = ENG ? '문제 속 낱말로 검색해 보세요  예) 빈칸, 요지, climate' : KOR ? '문제 · 지문 속 낱말로 검색해 보세요  예) 화자, 서술자, 음운' : '문제 속 낱말로 검색해 보세요  예) 정규분포, 넓이, 수직선';
 $('#stTop').textContent = TOP + '점';
-$('#footSrc').textContent = KOR
+$('#footSrc').textContent = ENG
+  ? `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험(${PERIOD} 시행) 영어 영역 문제지와 정답표. 듣기 음성은 넣지 않았어요(한국교육과정평가원 누리집에서 들을 수 있어요). 문항의 저작권은 한국교육과정평가원에 있어요.`
+  : KOR
   ? `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(${PERIOD} 시행) 국어 영역 문제지와 정답표. 문항의 저작권은 한국교육과정평가원에 있어요.`
   : `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(2013–2026년 시행), 시도교육청 3월 전국연합학력평가(2013–2026년 시행) 문제지와 정답표. 문항의 저작권은 각 출제 기관에 있어요.`;
+if (ENG) {
+  $('#stExam').classList.add('hidden');
+  $('[data-sec="unit"] .fsec-head span').textContent = '문항 유형';
+  $('[data-sec="type"] .fsec-head span').textContent = 'A · B형';
+}
 $('#totalCount').textContent = nf(Q.length);
 basketChanged();
 changed();

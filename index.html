@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>기출각 · 기출 풀다 보면, 1등급 각</title>
-<meta name="description" content="기출각: 수능 · 모의평가 국어와 수학 기출을 연도 · 단원 · 배점으로 찾아 풀고, 원하는 문항으로 시험지를 만드는 비영리 학습 사이트">
+<meta name="description" content="기출각: 수능 · 모의평가 국어 · 영어 · 수학 기출을 연도 · 단원 · 배점으로 찾아 풀고, 원하는 문항으로 시험지를 만드는 비영리 학습 사이트">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/svg+xml" href="img/logo.svg">
 <link rel="apple-touch-icon" href="img/logo.svg">
 <meta property="og:title" content="기출각">
-<meta property="og:description" content="기출 풀다 보면, 1등급 각 · 수능 · 모의평가 국어 · 수학 기출">
+<meta property="og:description" content="기출 풀다 보면, 1등급 각 · 수능 · 모의평가 국어 · 영어 · 수학 기출">
 <link rel="stylesheet" href="fonts/wanted-sans/WantedSansVariable.css">
 <script src="js/inapp.js"></script>
 <script>
 /* 과목 고르기: ?s=kor | ?s=math  (예전 공유 링크 #set= · #quiz= 는 수학) */
 (function(){
   var s = new URLSearchParams(location.search).get('s');
-  if (s !== 'kor' && s !== 'math') s = /^#(set|quiz)=/.test(location.hash) ? 'math' : '';
+  if (s !== 'kor' && s !== 'math' && s !== 'eng') s = /^#(set|quiz)=/.test(location.hash) ? 'math' : '';
   window.SUBJ = s;
   var t = null; try { t = localStorage.getItem('qbank.theme'); } catch (e) {}
   if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -112,6 +112,12 @@
         <span class="lc-ic" aria-hidden="true">가</span>
         <span class="lc-t"><b>국어</b><span>수능 · 6월 · 9월 모의평가</span></span>
         <span class="lc-n" data-count="kor"></span>
+        <svg class="ic lc-go"><use href="#i-right"/></svg>
+      </a>
+      <a class="land-card eng" href="?s=eng">
+        <span class="lc-ic" aria-hidden="true">A</span>
+        <span class="lc-t"><b>영어</b><span>수능 · 읽기 · 듣기 문항</span></span>
+        <span class="lc-n" data-count="eng"></span>
         <svg class="ic lc-go"><use href="#i-right"/></svg>
       </a>
       <a class="land-card math" href="?s=math">
@@ -530,7 +536,7 @@
 (function(){
   var s = window.SUBJ;
   if (!s) { document.write('<script src="js/landing.js"><\/script>'); return; }
-  ['js/' + (s === 'kor' ? 'data-kor.js' : 'data.js'), 'js/render.js', 'js/study.js', 'js/app.js'].forEach(function(f){
+  ['js/' + (s === 'math' ? 'data.js' : 'data-' + s + '.js'), 'js/render.js', 'js/study.js', 'js/app.js'].forEach(function(f){
     document.write('<script src="' + f + '"><\/script>');
   });
 })();
