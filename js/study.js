@@ -289,7 +289,7 @@ function openSolve(){
 }
 function closeSolve(){
   clearInterval(timer); $('#solve').classList.add('hidden'); document.body.style.overflow = '';
-  if (A()) { window.renderStudy(); if (A().renderHome) A().renderHome(); }
+  if (A()) window.renderStudy();
 }
 function tick(){
   const s = sess(); if (!s) return;

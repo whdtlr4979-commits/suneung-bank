@@ -900,3 +900,16 @@ html[data-role="teacher"] .s-only{display:none!important}
   html[data-role="student"] .tabbar .tb-extra{display:flex}
 }
 @media print{.role-chip{display:none!important}}
+
+/* 학생용 링크 (교사용) */
+.share-grid{display:grid;gap:16px}
+.share-grid .panel+.panel{margin-top:0}
+.share-card{display:flex;gap:24px;align-items:center}
+.share-card .sc-main{flex:1;min-width:0}
+.share-url{display:flex;gap:8px;margin-top:12px}
+.share-url .input{flex:1;min-width:0;font-size:14px}
+.sc-qr{width:150px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--text-3);font-weight:600}
+.sc-qr svg{width:150px;height:150px;background:#fff;border-radius:12px;padding:6px;border:1px solid var(--border)}
+.share-msg{height:120px;padding:12px 14px;resize:vertical;font-size:14px;line-height:1.6;margin-top:12px}
+@media (max-width:720px){.share-card{flex-direction:column;align-items:stretch}.sc-qr{align-self:center}}
+@media (max-width:720px){.tabbar{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}}

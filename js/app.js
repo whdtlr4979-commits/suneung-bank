@@ -2,10 +2,9 @@
 'use strict';
 const D = window.QB;
 const SUB = D.subject || 'math', KOR = SUB === 'kor', ENG = SUB === 'eng';
-const PS = KOR || ENG;
-/* 교사용 주소(teacher-….html)로 들어온 브라우저만 시험지 만들기를 써요. 학생용이 기본이에요 */
+const PS = KOR || ENG;                     // 지문(공통 지시문)이 있는 과목
+/* 기본 주소(index.html)는 교사용, student.html은 학생용이에요 */
 const TEACHER = document.documentElement.getAttribute('data-role') === 'teacher';
-const TEACHER_PAGE = 'teacher-w1qb0kjf.html';                     // 지문(공통 지시문)이 있는 과목
 const SUBJ_NAME = {kor:'국어', eng:'영어', math:'수학'}[SUB];
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -135,14 +134,16 @@ $('#themeBtn').onclick = () => {
 };
 
 /* ---------------- navigation ---------------- */
-let current = 'home';
+let current = TEACHER ? 'browse' : 'study';
 function showTab(name){
-  if (name === 'builder' && !TEACHER) name = 'home';
+  // 교사용: 문제 찾기 · 시험지 만들기 · 출제 경향 · 학생용 링크 / 학생용: 공부하기 · 문제 찾기 · 출제 경향 · 학습 기록
+  if (TEACHER && (name === 'study' || name === 'me')) name = 'browse';
+  if (!TEACHER && (name === 'builder' || name === 'share')) name = 'study';
   current = name;
   $$('.nav [data-tab], .tabbar [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   $$('.view').forEach(v => v.classList.toggle('on', v.id === 'tab-' + name));
   S.prefs.tab = name; save();
-  if (name === 'home') renderHome();
+  if (name === 'share') renderShare();
   if (name === 'builder') renderBuilder();
   if (name === 'stats') renderStats();
   if (name === 'me') renderMe();
@@ -908,24 +909,24 @@ const dec = s => { const m = s.match(/^(\d\d)([S693])([a-zA-Z]+)(\d\d)$/); retur
 $('#quizLink').onclick = async () => {
   if (!S.basket.length) return toast('담은 문항이 없어요');
   const t = (S.settings.style === 'csat' ? S.settings.area : S.settings.title) || '';
-  const url = location.origin + location.pathname + '?s=' + SUB + '#quiz=' + S.basket.map(enc).join('.') + '&t=' + encodeURIComponent(t);
+  const url = siteDir() + STUDENT_PAGE + '?s=' + SUB + '#quiz=' + S.basket.map(enc).join('.') + '&t=' + encodeURIComponent(t);
   try { await navigator.clipboard.writeText(url); toast('학생용 풀이 링크를 복사했어요'); } catch(e) { prompt('아래 링크를 복사하세요', url); }
 };
 $('#shareSet').onclick = async () => {
   if (!S.basket.length) return toast('담은 문항이 없어요');
-  const url = location.origin + location.pathname.replace(/[^/]*$/, '') + TEACHER_PAGE + '?s=' + SUB + '#set=' + S.basket.map(enc).join('.') + '&t=' + encodeURIComponent(S.settings.title || '');
+  const url = siteDir() + '?s=' + SUB + '#set=' + S.basket.map(enc).join('.') + '&t=' + encodeURIComponent(S.settings.title || '');
   try { await navigator.clipboard.writeText(url); toast('공유 링크를 복사했어요'); } catch(e) { prompt('아래 링크를 복사하세요', url); }
 };
 function readHash(){
   const h = new URLSearchParams(location.hash.slice(1));
-  const quiz = h.get('quiz');
+  const quiz = TEACHER ? null : h.get('quiz');      // 교사용 화면에서는 풀이 링크도 시험지로 불러와요
   if (quiz) {
     const ids = quiz.split('.').map(dec).filter(id => id && byId.has(id));
     history.replaceState(null, '', location.pathname + location.search);
     if (ids.length && window.receiveQuiz) { window.receiveQuiz(ids, h.get('t') || ''); showTab('study'); }
     return;
   }
-  const set = h.get('set'); if (!set) return;
+  const set = h.get('set') || h.get('quiz'); if (!set) return;
   const ids = set.split('.').map(dec).filter(id => id && byId.has(id));
   if (!TEACHER) {        // 학생용 화면에서는 편집용 링크도 풀이용으로 열어요
     history.replaceState(null, '', location.pathname + location.search);
@@ -1040,11 +1041,6 @@ $('#importFile').onchange = async e => {
   } catch(err) { alert('백업 파일을 읽지 못했어요.'); }
   e.target.value = '';
 };
-$('#roleOff').onclick = () => {
-  if (!confirm('이 브라우저에서 교사용 기능(시험지 만들기)을 끌까요? 다시 켜려면 교사용 주소로 들어오면 돼요.')) return;
-  try { localStorage.removeItem('qbank.role'); } catch(e) {}
-  location.reload();
-};
 $('#wipeBtn').onclick = () => {
   if (!confirm('맞음 · 틀림 표시, 북마크, 메모를 모두 지울까요? 담은 문항과 보관함은 남아요.')) return;
   S.status = {}; S.fav = {}; S.notes = {}; S.myAns = {}; S.days = {}; S.history = []; S.session = null; save(); renderMe(); changed(); toast('기록을 지웠어요');
@@ -1059,90 +1055,51 @@ window.QBAPP = {
   imgSrc, isShort, ansText, isRight, unitName, unitShort, groupOfUnit, qTitle, srcSheet, hakOf,
   icon, esc, nf, toast, save, showTab, openViewer, refreshCard, enc, shuffle, dayKey, markDay,
   setBasket(ids){ S.basket = ids.slice(); basketChanged(); changed(); },
-  renderHome(){ if (current === 'home') renderHome(); },
 };
 
 /* ================= 홈 (과목 대시보드) ================= */
 const PERIOD = `${Y0}–${Y1}년`;
 const EXAMS_TXT = PS ? '수능 · 6월 · 9월 모의평가' : '수능 · 6월 · 9월 모의평가 · 3월 학력평가';
-function papersList(){
-  const m = new Map();
-  for (const q of Q) {
-    const k = q.year * 10 + EXAM_ORDER[q.exam];
-    if (!m.has(k)) m.set(k, {year: q.year, exam: q.exam, n: 0, done: 0, types: new Set()});
-    const v = m.get(k); v.n++; v.types.add(q.type); if (S.myAns[q.id] !== undefined || S.status[q.id]) v.done++;
-  }
-  return [...m.entries()].sort((a,b) => b[0] - a[0]).map(x => x[1]);
+/* ================= 학생용 링크 (교사용) ================= */
+const siteDir = () => location.origin + location.pathname.replace(/[^/]*$/, '');
+const STUDENT_PAGE = 'student.html';
+const studentUrl = (subj) => siteDir() + STUDENT_PAGE + (subj ? '?s=' + subj : '');
+function qrSVG(text){
+  try { const qr = qrcode(0, 'M'); qr.addData(unescape(encodeURIComponent(text))); qr.make(); return qr.createSvgTag({cellSize: 4, margin: 2, scalable: true}); }
+  catch (e) { return ''; }
 }
-function renderHome(){
-  const ST = window.STUDY;
-  const sk = ST ? ST.streak() : 0;
-  $('#homeHero').innerHTML = `<div><h1>${{kor:'국어 기출, 오늘도 한 지문씩', eng:'영어 기출, 오늘도 한 지문씩', math:'수학 기출, 오늘도 한 문제씩'}[SUB]}</h1>
-      <p>${PERIOD} ${EXAMS_TXT} · ${nf(Q.length)}문항${KOR ? ` · 지문 ${nf(P.length)}개` : ''}${ENG ? ' · 듣기 음성은 없어요' : ''}</p></div>
-    <div class="hh-r"><span class="streak" title="연속 학습"><span class="flame${sk ? ' on' : ''}">${icon('flame')}</span><b>${sk}</b>일 연속</span>
-      <a class="btn btn-secondary btn-sm" href="./">${icon('swap')}과목 바꾸기</a></div>`;
-  $('#homeTop').innerHTML = S.session ? `<div class="banner"><div class="b-ic">${icon('clock')}</div>
-      <div class="b-txt"><b>풀던 문제가 있어요 · ${esc(S.session.title)}</b><span>${S.session.ids.length}문항 중 ${Object.keys(S.session.answers).length}문항 풀었어요</span></div>
-      <div class="b-act"><button class="btn btn-primary" data-home="resume">이어서 풀기</button></div></div>` : '';
-  const days = S.days || {}, today = days[dayKey()] || 0;
-  const sv = Object.entries(S.status).filter(([id]) => byId.has(id)).map(x => x[1]);
-  const o = sv.filter(v => v === 'o').length, x = sv.filter(v => v === 'x').length, rv = sv.filter(v => v === 'x' || v === 'r').length;
-  $('#homeKpis').innerHTML = [
-    ['오늘 푼 문제', today, '문제', today ? '좋아요, 계속 가 볼까요?' : '오늘의 문제로 시작해 보세요'],
-    ['푼 문항', nf(Object.keys(S.myAns).filter(id => byId.has(id)).length), '개', `전체 ${nf(Q.length)}문항 중`],
-    ['정답률', o + x ? Math.round(o / (o + x) * 100) : '-', o + x ? '%' : '', o + x ? `맞음 ${o} · 틀림 ${x}` : '문제를 풀면 계산돼요'],
-    ['복습할 문제', rv, '개', '틀림 + 다시 보기'],
-  ].map(([k,v,u,s2]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}${u ? `<small>${u}</small>` : ''}</div><div class="s">${esc(s2)}</div></div>`).join('');
-  const dq = ST && ST.dailyQ();
-  $('#homeTiles').innerHTML = [
-    ['c1', 'sparkle', '오늘의 문제', dq ? (S.myAns[dq.id] !== undefined ? '오늘 문제를 풀었어요 · 다시 보기' : `${qTitle(dq)} · ${dq.score}점`) : '', 'daily'],
-    ['c2', 'dice', '무작위 연습', ENG ? '유형 · 배점을 골라 읽기 문제로 연습해요' : KOR ? '단원 · 배점을 골라 지문 세트로 연습해요' : '단원 · 배점을 골라 10문제씩 연습해요', 'study'],
-    TEACHER ? ['c3', 'doc', '시험지 만들기', S.basket.length ? `담은 문항 ${S.basket.length}개 · 이어서 만들기` : '원하는 문항으로 A4 시험지를 만들어요', 'builder']
-      : ['c3', 'activity', '학습 기록', '단원별 맞음 · 틀림과 메모를 모아 봐요', 'me'],
-    ['c4', 'chart', '출제 경향', '연도별로 어떤 단원이 나왔는지 봐요', 'stats'],
-  ].map(([c, ic, t, d, go]) => `<button class="tile ${c}" data-home="${go}"><span class="t-ic">${icon(ic)}</span><b>${t}</b><span class="d">${esc(d)}</span></button>`).join('');
-  const papers = papersList().slice(0, UNIT_GROUPS.length <= 6 ? 10 : 7);
-  $('#homeRecent').innerHTML = `<div class="panel-title-row"><h2 class="panel-title">최근 시험 바로 풀기</h2><button class="link" data-tab="browse">모든 문항 ${icon('right')}</button></div>
-    <div class="paper-list">${papers.map(v => `<button data-paper="${v.year}-${v.exam}">
-      <span class="pl-ic${v.exam === 0 ? ' s' : ''}">${EXAM_SHORT[v.exam]}</span>
-      <span class="pl-t"><b>${hakOf({year: v.year, exam: v.exam})}학년도 ${EXAM_FULL[v.exam]}</b><span>${v.year}년 시행 · ${[...v.types].sort((a,b) => a - b).map(t => TYPE_NAME[t]).join(' · ')}</span></span>
-      <span class="pl-p">${v.done ? `${v.done}/${v.n} 풀이` : `${v.n}문항`}</span></button>`).join('')}</div>`;
-  const prog = (units, name, attr) => {
-    const qs = Q.filter(q => units.includes(q.unit)); if (!qs.length) return '';
-    const oo = qs.filter(q => S.status[q.id] === 'o').length, xx = qs.filter(q => S.status[q.id] === 'x' || S.status[q.id] === 'r').length;
-    return `<button class="prog" ${attr} title="${esc(name)} · ${qs.length}문항">
-      <span class="p-n">${esc(name)}</span><span class="p-b"><i style="width:${oo / qs.length * 100}%;background:var(--green)"></i><i style="width:${xx / qs.length * 100}%;background:var(--red)"></i></span>
-      <span class="p-v">${oo + xx}/${nf(qs.length)}</span></button>`;
-  };
-  // 국어처럼 큰 단원이 적으면 세부 단원까지 보여 줘요
-  const detail = UNIT_GROUPS.length <= 6;
-  $('#homeUnits').innerHTML = `<div class="panel-title-row"><h2 class="panel-title">단원별 진도</h2><span class="muted small">맞음 · 틀림 기준</span></div>
-    <div class="prog-list">${UNIT_GROUPS.map((g, gi) => detail
-      ? `<div class="prog-g">${esc(g.name)}</div>` + g.units.map(u => prog([u], unitName(u), `data-unit="${u}"`)).join('')
-      : prog(g.units, g.name, `data-unitg="${gi}"`)).join('')}</div>`;
+function shareCard(title, desc, url, extra = ''){
+  return `<div class="panel share-card">
+    <div class="sc-main"><h2 class="panel-title">${title}</h2><p class="muted small">${desc}</p>
+      <div class="share-url"><input class="input" readonly value="${esc(url)}" aria-label="${title} 주소"><button class="btn btn-primary" data-copy="${esc(url)}">${icon('link')}복사</button></div>
+      <div class="row gap8 wrap mt12"><a class="btn btn-secondary btn-sm" href="${esc(url)}" target="_blank" rel="noopener">학생 화면 미리 보기 ${icon('right')}</a>${extra}</div></div>
+    <div class="sc-qr" title="휴대폰 카메라로 찍으면 바로 열려요">${qrSVG(url)}<span>QR로 열기</span></div></div>`;
 }
-$('#tab-home').addEventListener('click', e => {
-  const h = e.target.closest('[data-home]'), pp = e.target.closest('[data-paper]'), ug = e.target.closest('[data-unitg]');
-  if (h) {
-    const v = h.dataset.home;
-    if (v === 'daily' && window.STUDY) return window.STUDY.daily();
-    if (v === 'resume' && window.STUDY) return window.STUDY.resume();
-    return showTab(v);
-  }
-  if (pp) {
-    const [y, ex] = pp.dataset.paper.split('-').map(Number);
-    F = F0(); F.yFrom = F.yTo = y; F.exams = [ex];
-    sortMode = 'old'; S.prefs.sort = sortMode; $('#sort').value = sortMode;
-    showTab('browse'); changed(); return;
-  }
-  if (ug) { F = F0(); F.units = [...UNIT_GROUPS[+ug.dataset.unitg].units]; showTab('browse'); changed(); return; }
-  const u1 = e.target.closest('[data-unit]');
-  if (u1) { F = F0(); F.units = [+u1.dataset.unit]; showTab('browse'); changed(); }
+function renderShare(){
+  const qs = basketQs(), t = (S.settings.style === 'csat' ? S.settings.area : S.settings.title) || '';
+  const quizUrl = qs.length ? siteDir() + STUDENT_PAGE + '?s=' + SUB + '#quiz=' + S.basket.map(enc).join('.') + '&t=' + encodeURIComponent(t) : '';
+  const msg = `[기출각] ${SUBJ_NAME} 기출 공부 사이트예요.\n${studentUrl(SUB)}\n· 오늘의 문제, 무작위 연습, 실전 모의고사, 오답 복습을 할 수 있어요.\n· 풀이 기록은 각자 휴대폰 · 컴퓨터에 저장돼요. 카카오톡에서 열면 기본 브라우저로 넘어가요.`;
+  $('#shareBody').innerHTML =
+    shareCard(`${SUBJ_NAME} 학생용 사이트`, `학생이 들어가면 바로 ${SUBJ_NAME} 공부하기 화면이 열려요.`, studentUrl(SUB),
+      `<a class="btn btn-ghost btn-sm" href="${esc(studentUrl(''))}" target="_blank" rel="noopener">과목 고르는 첫 화면</a>`) +
+    (qs.length ? shareCard('지금 담은 시험지 풀게 하기', `${esc(t || '시험지')} · ${qs.length}문항. 학생은 ‘한 문제씩 채점’ 또는 ‘시험처럼 풀기’로 풀어요.`, quizUrl)
+      : `<div class="panel share-card empty-card"><div class="sc-main"><h2 class="panel-title">시험지를 학생에게 풀게 하기</h2>
+          <p class="muted small">시험지 만들기에서 문항을 담으면 여기에 학생용 풀이 링크가 생겨요.</p>
+          <div class="row gap8 mt12"><button class="btn btn-secondary btn-sm" data-tab="browse">문제 고르러 가기</button></div></div></div>`) +
+    `<div class="panel share-card"><div class="sc-main"><h2 class="panel-title">안내 문구</h2><p class="muted small">단톡방이나 알림장에 그대로 붙여 넣으세요.</p>
+      <textarea class="input share-msg" readonly>${esc(msg)}</textarea>
+      <div class="row gap8 mt12"><button class="btn btn-secondary" data-copy="${esc(msg)}">${icon('link')}문구 복사</button></div></div></div>`;
+}
+$('#tab-share').addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); toast('복사했어요'); } catch(err) { prompt('아래 내용을 복사하세요', b.dataset.copy); }
 });
 
 /* ---------------- start ---------------- */
 document.title = `기출각 ${SUBJ_NAME} · 기출 풀다 보면, 1등급 각`;
 $('#subjName').textContent = SUBJ_NAME;
+// 학생용 화면에서 로고 · 과목 바꾸기를 누르면 학생용 첫 화면으로 가요
+if (!TEACHER) { $('.brand').href = STUDENT_PAGE; $('#subjChip').href = STUDENT_PAGE; }
 $('#browseDesc').textContent = `${PERIOD} ${EXAMS_TXT} ${SUBJ_NAME}`;
 $('#q').placeholder = ENG ? '문제 속 낱말로 검색해 보세요  예) 빈칸, 요지, climate' : KOR ? '문제 · 지문 속 낱말로 검색해 보세요  예) 화자, 서술자, 음운' : '문제 속 낱말로 검색해 보세요  예) 정규분포, 넓이, 수직선';
 $('#stTop').textContent = TOP + '점';
@@ -1158,7 +1115,7 @@ if (ENG) {
 $('#totalCount').textContent = nf(Q.length);
 basketChanged();
 changed();
-showTab('home');
+showTab(TEACHER ? 'browse' : 'study');
 readHash();
 addEventListener('hashchange', readHash);
 })();
