@@ -370,6 +370,7 @@
           <label class="switch-row"><span>성명 칸</span><input type="checkbox" class="switch" id="sName"></label>
           <label class="switch-row"><span>마지막 쪽에 문항 정보표</span><input type="checkbox" class="switch" id="sKey"></label>
           <label class="switch-row" data-only="key"><span>정보표에 정답 넣기</span><input type="checkbox" class="switch" id="sKeyAns"></label>
+          <label class="switch-row" data-subj="math"><span>마지막에 해설 넣기 <small class="muted">(해설이 있는 문항만)</small></span><input type="checkbox" class="switch" id="sSol"></label>
         </div>
         <p class="help">인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 저장돼요. 용지는 A4, ‘배경 그래픽’은 켜 주세요.</p>
       </div>
@@ -478,7 +479,7 @@
       </div>
     </div>
     <div class="viewer-body">
-      <div class="viewer-stage"><div class="paper"><div id="vPass"></div><img id="vImg" alt=""></div></div>
+      <div class="viewer-stage"><div class="paper"><div id="vPass"></div><img id="vImg" alt=""><div id="vSol" class="sol-box hidden"></div></div></div>
       <aside class="viewer-side">
         <div>
           <div class="v-eyebrow" id="vEyebrow"></div>
@@ -493,7 +494,7 @@
           </div>
         </div>
         <div class="v-block">
-          <div class="v-label row between"><span>답 확인</span><button class="link" id="vReveal">정답 보기</button></div>
+          <div class="v-label row between"><span>답 확인</span><span class="row gap8"><button class="link hidden" id="vSolBtn">해설 보기</button><button class="link" id="vReveal">정답 보기</button></span></div>
           <div class="choice-row" id="vChoices">
             <button data-c="1" aria-label="1번">①</button><button data-c="2" aria-label="2번">②</button><button data-c="3" aria-label="3번">③</button><button data-c="4" aria-label="4번">④</button><button data-c="5" aria-label="5번">⑤</button>
           </div>
@@ -539,7 +540,7 @@
 (function(){
   var s = window.SUBJ;
   if (!s) { document.write('<script src="js/landing.js"><\/script>'); return; }
-  ['js/' + (s === 'math' ? 'data.js' : 'data-' + s + '.js'), 'js/render.js', 'js/vendor/qrcode.min.js', 'js/study.js', 'js/app.js'].forEach(function(f){
+  ['js/' + (s === 'math' ? 'data.js' : 'data-' + s + '.js')].concat(s === 'math' ? ['js/sol-math.js'] : []).concat(['js/render.js', 'js/vendor/qrcode.min.js', 'js/study.js', 'js/app.js']).forEach(function(f){
     document.write('<script src="' + f + '"><\/script>');
   });
 })();

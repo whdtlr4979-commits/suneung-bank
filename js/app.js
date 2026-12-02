@@ -28,6 +28,17 @@ const Q = D.rows.map((r,i) => ({
 /* 국어 지문: 한 지문은 단(段) 단위로 자른 그림 여러 장이에요 */
 const P = (D.passages || []).map((r,i) => ({i, id:r[0], year:+r[0].slice(0,4), a:r[1], b:r[2], segs:r[3].map(([f,w,h]) => ({f,w,h})), hb:r[4], text:r[5] || ''}));
 const passOf = q => q && q.p >= 0 ? P[q.p] : null;
+/* 수학 해설 (js/sol-math.js): id → [출처, 조각 그림들] */
+const SOL = window.QBSOL || {};
+const SOL_SRC = ['EBS 수능 · 모의평가 정답 및 풀이', '시도교육청 · EBSi 3월 학력평가 해설'];
+const solOf = q => q && SOL[q.id] ? {src: SOL[q.id][0], segs: SOL[q.id][1].map(([f,w,h]) => ({f,w,h}))} : null;
+const solSrc = (q, s) => `img/sol/${q.year}/${s.f}`;
+const SOLW = Math.max(1, ...Object.values(SOL).flatMap(v => v[1].map(s => s[1])));
+function solHTML(q){
+  const s = solOf(q); if (!s) return '';
+  return `<div class="pass-label"><span>해설</span><span class="muted">${esc(SOL_SRC[s.src])}</span></div>` +
+    s.segs.map(g => `<img src="${solSrc(q, g)}" alt="" loading="lazy" style="width:${(g.w / SOLW * 72).toFixed(2)}%">`).join('');   // 문항 글씨와 비슷한 크기
+}
 const passSrc = (p, s) => `img/${SUB}/${p.year}/${s.f}`;
 const byId = new Map(Q.map(q => [q.id, q]));
 const EXAMS_IN = new Set(Q.map(q => q.exam));          // 이 과목에 있는 시험만 보여요
@@ -168,7 +179,11 @@ function test(q, skip){
   if (skip !== 'exam' && F.exams.length && !F.exams.includes(q.exam)) return false;
   if (skip !== 'year' && (q.year < F.yFrom || q.year > F.yTo)) return false;
   if (skip !== 'score' && F.scores.length && !F.scores.includes(q.score)) return false;
-  if (skip !== 'form' && F.forms.length && !F.forms.includes(isShort(q) ? 'sa' : 'mc')) return false;
+  if (skip !== 'form') {
+    const fm = F.forms.filter(f => f !== 'sol');
+    if (fm.length && !fm.includes(isShort(q) ? 'sa' : 'mc')) return false;
+    if (F.forms.includes('sol') && !SOL[q.id]) return false;
+  }
   if (skip !== 'type' && F.types.length && !F.types.includes(q.type)) return false;
   if (skip !== 'unit' && F.units.length && !F.units.includes(q.unit)) return false;
   if (skip !== 'num' && (q.num < F.nFrom || q.num > F.nTo)) return false;
@@ -239,7 +254,8 @@ function renderSidebar(){
     ts.map(t => checkRow(`data-t="${t}"`, TYPE_NAME[t], F.types.includes(t), ct.get(t)||0)).join('')).join('');
   // form
   const cf = countBy('form', q => isShort(q) ? 'sa' : 'mc');
-  $('#f-form').innerHTML = [['mc','5지선다형'],['sa','단답형']].map(([k,n]) => checkRow(`data-f="${k}"`, n, F.forms.includes(k), cf.get(k)||0)).join('');
+  $('#f-form').innerHTML = [['mc','5지선다형'],['sa','단답형']].map(([k,n]) => checkRow(`data-f="${k}"`, n, F.forms.includes(k), cf.get(k)||0)).join('') +
+    (Object.keys(SOL).length ? checkRow('data-f="sol"', '해설 있는 문항', F.forms.includes('sol'), Q.filter(q => SOL[q.id] && test(q, 'form')).length) : '');
   // num
   $('#numFrom').value = F.nFrom; $('#numTo').value = F.nTo;
   $('#numQuick').innerHTML = NUM_PRESETS.map(([n,a,b]) =>
@@ -303,7 +319,7 @@ function renderTokens(){
     else sel.forEach(u => add(unitShort(u), () => toggleIn(F.units, u)));
   });
   F.types.forEach(x => add(TYPE_NAME[x], () => toggleIn(F.types, x)));
-  F.forms.forEach(f => add(f === 'sa' ? '단답형' : '5지선다형', () => toggleIn(F.forms, f)));
+  F.forms.forEach(f => add(f === 'sol' ? '해설 있음' : f === 'sa' ? '단답형' : '5지선다형', () => toggleIn(F.forms, f)));
   if (F.nFrom !== 1 || F.nTo !== MAXNUM) add(`${F.nFrom}–${F.nTo}번`, () => { F.nFrom = 1; F.nTo = MAXNUM; });
   if (F.mine !== 'all') add({fav:'북마크',x:'틀린 문항',r:'다시 볼 문항',o:'맞은 문항',none:'안 푼 문항',note:'메모한 문항'}[F.mine], () => F.mine = 'all');
   tokenFns = t.map(x => x[1]);
@@ -350,7 +366,7 @@ function cardHTML(q){
     <div class="qinfo">
       <div class="qtext">
         <div class="qtitle">${st ? `<i class="dot dot-${st}" title="${{o:'맞음',x:'틀림',r:'다시 보기'}[st]}"></i>` : ''}${esc(qTitle(q))}${S.notes[q.id] ? `<span class="qnote" title="메모 있음">${icon('pencil')}</span>` : ''}</div>
-        <div class="qmeta"><span class="tag tag-s${q.score}">${q.score}점</span>${passOf(q) ? `<span class="pass-chip">지문</span>` : ''}<span class="u">${esc(unitShort(q.unit))} · ${esc(TYPE_NAME[q.type])}</span></div>
+        <div class="qmeta"><span class="tag tag-s${q.score}">${q.score}점</span>${passOf(q) ? `<span class="pass-chip">지문</span>` : ''}${SOL[q.id] ? `<span class="pass-chip sol">해설</span>` : ''}<span class="u">${esc(unitShort(q.unit))} · ${esc(TYPE_NAME[q.type])}</span></div>
       </div>
       <button class="qmark${fav ? ' on' : ''}" data-act="fav" aria-label="북마크" aria-pressed="${fav}">${icon('bookmark')}</button>
     </div></article>`;
@@ -429,7 +445,7 @@ function basketChanged(bump){
 /* ---------------- viewer ---------------- */
 let vIdx = -1, vList = [];
 function openViewer(i, list){
-  vList = list || results; vIdx = i; if (i < 0) return;
+  vList = list || results; vIdx = i; solOpen = false; if (i < 0) return;
   renderViewer(); $('#viewer').classList.remove('hidden'); document.body.style.overflow = 'hidden';
   setTimeout(() => $('#vClose').focus(), 30);
 }
@@ -450,6 +466,12 @@ function renderViewer(){
   $('#vFav span').textContent = S.fav[q.id] ? '북마크됨' : '북마크';
   $$('#vStatus button').forEach(b => b.classList.toggle('on', S.status[q.id] === b.dataset.s));
   renderAnswer(q);
+  // 해설: 버튼을 눌러야 펼쳐져요 (문항을 넘기면 다시 접혀요)
+  const hasSol = !!SOL[q.id];
+  $('#vSolBtn').classList.toggle('hidden', !hasSol);
+  $('#vSolBtn').textContent = solOpen ? '해설 접기' : '해설 보기';
+  $('#vSol').classList.toggle('hidden', !(hasSol && solOpen));
+  $('#vSol').innerHTML = hasSol && solOpen ? solHTML(q) : '';
   $('#vDown').href = imgSrc(q);
   $('#vDown').download = `${hakOf(q)}학년도 ${EXAM_FULL[q.exam]} ${TYPE_NAME[q.type]} ${q.num}번 (${q.score}점, ${UNITS[q.unit]}).png`;
   $('#vNote').value = S.notes[q.id] || '';
@@ -458,8 +480,8 @@ function renderViewer(){
 }
 $('#vClose').onclick = closeViewer;
 $('#viewer').addEventListener('click', e => { if (e.target.id === 'viewer') closeViewer(); });
-$('#vPrev').onclick = () => { if (vIdx > 0) { vIdx--; renderViewer(); } };
-$('#vNext').onclick = () => { if (vIdx < vList.length - 1) { vIdx++; renderViewer(); } };
+$('#vPrev').onclick = () => { if (vIdx > 0) { vIdx--; solOpen = false; renderViewer(); } };
+$('#vNext').onclick = () => { if (vIdx < vList.length - 1) { vIdx++; solOpen = false; renderViewer(); } };
 $('#vAdd').onclick = () => toggleBasket(vList[vIdx].id);
 $('#vFav').onclick = () => toggleFav(vList[vIdx].id);
 /* 답 확인 · 정답 보기 */
@@ -498,6 +520,8 @@ $('#vSA').onsubmit = e => {
   if (!/^\d{1,4}$/.test(v)) { $('#vSAin').focus(); return toast('숫자로 입력해 주세요'); }
   $('#vSAin').blur(); answer(+v);
 };
+let solOpen = false;
+$('#vSolBtn').onclick = () => { solOpen = !solOpen; renderViewer(); if (solOpen) setTimeout(() => $('#vSol').scrollIntoView({behavior:'smooth', block:'start'}), 50); };
 $('#vReveal').onclick = () => {
   const q = vList[vIdx];
   if (S.myAns[q.id] !== undefined) { delete S.myAns[q.id]; delete S.status[q.id]; revealed.delete(q.id); save(); refreshCard(q.id); }
@@ -596,7 +620,7 @@ function scopeText(){
   if (F.yFrom !== Y0 || F.yTo !== Y1) parts.push(`${yShort(F.yFrom)}–${yShort(F.yTo)}`);
   if (F.units.length) parts.push(F.units.length > 3 ? `단원 ${F.units.length}개` : F.units.map(unitShort).join(', '));
   if (F.types.length) parts.push(F.types.map(t => TYPE_NAME[t]).join(', '));
-  if (F.forms.length) parts.push(F.forms.map(f => f === 'sa' ? '단답형' : '5지선다형').join(', '));
+  if (F.forms.length) parts.push(F.forms.map(f => f === 'sol' ? '해설 있음' : f === 'sa' ? '단답형' : '5지선다형').join(', '));
   if (F.nFrom !== 1 || F.nTo !== MAXNUM) parts.push(`${F.nFrom}–${F.nTo}번`);
   if (F.q) parts.push(`“${F.q}”`);
   if (F.mine !== 'all') parts.push({fav:'북마크',x:'틀린 문항',r:'다시 볼 문항',o:'맞은 문항',none:'안 푼 문항',note:'메모한 문항'}[F.mine]);
@@ -636,7 +660,7 @@ $('#autoBtn').onclick = () => {
 };
 
 /* settings */
-const SW = {renum:'sRenum', labels:'sLabels', source:'sSource', name:'sName', key:'sKey', keyAns:'sKeyAns'};
+const SW = {renum:'sRenum', labels:'sLabels', source:'sSource', name:'sName', key:'sKey', keyAns:'sKeyAns', sol:'sSol'};
 const TX = {title:'sTitle', sub:'sSub', time:'sTime', area:'sArea'};
 const SEGS = {style:'sStyle', cols:'sCols', perCol:'sPer', gap:'sGap'};
 const PER_HELP = {
@@ -779,8 +803,10 @@ function renderSheet(){
   const {pages} = layoutPages(qs, st);
   const keyRows = st.key ? qs.map((q,i) => ({q, n: i+1})) : [], KEY_PER = 34, keyPages = [];
   for (let i = 0; i < keyRows.length; i += KEY_PER) keyPages.push(keyRows.slice(i, i + KEY_PER));
-  const totalPages = pages.length + keyPages.length, total = qs.reduce((a,q) => a + q.score, 0);
-  const SRC = '문항 출처: ' + ([...new Set(qs.map(q => IS_KICE(q.exam) ? '한국교육과정평가원' : '시도교육청'))].join(' · ') || '한국교육과정평가원') + ' · 비영리 학습용';
+  const solPages = st.sol && !PS ? layoutSol(qs, st) : [];
+  const totalPages = pages.length + keyPages.length + solPages.length, total = qs.reduce((a,q) => a + q.score, 0);
+  const SRC = '문항 출처: ' + ([...new Set(qs.map(q => IS_KICE(q.exam) ? '한국교육과정평가원' : '시도교육청'))].join(' · ') || '한국교육과정평가원') +
+    (solPages.length ? ' · 해설: ' + [...new Set(qs.filter(q => SOL[q.id]).map(q => SOL[q.id][0] ? '시도교육청(EBSi)' : 'EBS'))].join(' · ') : '') + ' · 비영리 학습용';
   const foot = n => G.csat
     ? `<div class="c-foot"><span></span><span class="pbox"><b>${n}</b><b>${totalPages}</b></span><span class="c-src">${SRC}</span></div>`
     : `<div class="p-foot"><span>${SRC}</span><span class="pn">${n} / ${totalPages}</span><span>${esc(st.title || '')}</span></div>`;
@@ -799,9 +825,36 @@ function renderSheet(){
       ${rows.map(r => `<tr><td>${st.renum ? r.n : r.q.num}</td><td class="l">${esc(srcSheet(r.q))}</td><td>${esc(unitShort(r.q.unit))}</td><td>${r.q.score}</td><td class="ans">${st.keyAns ? esc(ansText(r.q)) : ''}</td></tr>`).join('')}
       </tbody></table><div style="flex:1"></div>${foot(pages.length + ki + 1)}</div></div>`;
   });
+  solPages.forEach((cols, si) => {
+    html += `<div class="page-holder"><div class="page${G.csat ? ' csat' : ''}" style="${pad}">${si === 0 ? `<div class="key-title">정답 및 해설</div>` : ''}
+      <div class="p-cont sol-cont">${cols.map(c => `<div class="p-col">${c.map(it => it.label
+        ? `<div class="sol-lab"><b>${it.label}</b> <span>정답 ${esc(ansText(it.q))}</span><i>${esc(srcSheet(it.q))}</i></div>`
+        : `<img class="sol-img" src="${solSrc(it.q, it.seg)}" width="${it.seg.w * it.k}" height="${it.seg.h * it.k}" alt="">`).join('')}</div>`).join('')}</div>
+      ${foot(pages.length + keyPages.length + si + 1)}</div></div>`;
+  });
   sheet.innerHTML = html;
   $('#pageInfo').textContent = `A4 · ${totalPages}쪽`;
   fitZoom();
+}
+/* 해설 쪽: 담은 순서대로 'N번 해설' 제목 + 해설 조각을 2단으로 흘려 넣어요 */
+function layoutSol(qs, st){
+  const G = geom(st), innerW = PW - G.padX * 2, colW = (innerW - G.colGap) / 2;
+  const k = Math.min(1, colW / SOLW), H0 = PH - G.padT - G.padB - G.foot, LAB = 30, GAP = 10;
+  const pages = []; let cols, col, used, H;
+  const newPage = () => { cols = [[], []]; pages.push(cols); col = 0; used = 0; H = pages.length === 1 ? H0 - 46 : H0; };
+  const next = () => { col++; used = 0; if (col > 1) newPage(); };
+  newPage();
+  qs.forEach((q, i) => {
+    const s = solOf(q); if (!s) return;
+    s.segs.forEach((g, j) => {
+      let kk = k; if (g.h * kk > H - LAB) kk = (H - LAB) / g.h;
+      const h = g.h * kk + GAP + (j === 0 ? LAB : 0);
+      if (used > 0 && used + h > H) next();
+      if (j === 0) cols[col].push({label: `${st.renum ? i + 1 : q.num}번 해설`, q});
+      cols[col].push({q, seg: g, k: kk}); used += h;
+    });
+  });
+  return pages;
 }
 function fitZoom(){ const w = $('.preview').clientWidth - 40; $('#sheet').style.setProperty('--zoom', Math.max(0.3, Math.min(0.9, w / PW)).toFixed(3)); }
 addEventListener('resize', () => { if (current === 'builder') fitZoom(); });
@@ -1052,7 +1105,7 @@ function markDay(n){ S.days = S.days || {}; const k = dayKey(); S.days[k] = (S.d
 window.QBAPP = {
   get S(){ return S; }, Q, byId, D, UNIT_GROUPS, TYPE_NAME, EXAM_FULL, EXAM_SHORT, IS_KICE, EXAM_ORDER,
   KOR, ENG, PS, TEACHER, isListen, SUB, SUBJ_NAME, P, passOf, passHTML, pct, SCORES, YEARS,
-  imgSrc, isShort, ansText, isRight, unitName, unitShort, groupOfUnit, qTitle, srcSheet, hakOf,
+  imgSrc, isShort, ansText, isRight, solHTML, hasSol: q => !!SOL[q.id], unitName, unitShort, groupOfUnit, qTitle, srcSheet, hakOf,
   icon, esc, nf, toast, save, showTab, openViewer, refreshCard, enc, shuffle, dayKey, markDay,
   setBasket(ids){ S.basket = ids.slice(); basketChanged(); changed(); },
 };
@@ -1107,7 +1160,7 @@ $('#footSrc').textContent = ENG
   ? `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(${PERIOD} 시행) 영어 영역 문제지와 정답표. 듣기 음성은 넣지 않았어요(한국교육과정평가원 누리집에서 들을 수 있어요). 문항의 저작권은 한국교육과정평가원에 있어요.`
   : KOR
   ? `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(${PERIOD} 시행) 국어 영역 문제지와 정답표. 문항의 저작권은 한국교육과정평가원에 있어요.`
-  : `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(2013–2026년 시행), 시도교육청 3월 전국연합학력평가(2013–2026년 시행) 문제지와 정답표. 문항의 저작권은 각 출제 기관에 있어요.`;
+  : `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(2013–2026년 시행), 시도교육청 3월 전국연합학력평가(2013–2026년 시행) 문제지와 정답표. 해설 출처: EBS 수능 · 모의평가 정답 및 풀이, 시도교육청 3월 학력평가 해설(EBSi 제공) — 2023–2026년 시행분. 문항과 해설의 저작권은 각 기관에 있어요.`;
 if (ENG) {
   $('[data-sec="unit"] .fsec-head span').textContent = '문항 유형';
   $('[data-sec="type"] .fsec-head span').textContent = 'A · B형';

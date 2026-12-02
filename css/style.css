@@ -913,3 +913,16 @@ html[data-role="teacher"] .s-only{display:none!important}
 .share-msg{height:120px;padding:12px 14px;resize:vertical;font-size:14px;line-height:1.6;margin-top:12px}
 @media (max-width:720px){.share-card{flex-direction:column;align-items:stretch}.sc-qr{align-self:center}}
 @media (max-width:720px){.tabbar{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}}
+
+/* 수학 해설 */
+.sol-box{margin-top:22px;padding-top:14px;border-top:2px solid var(--accent-weak)}
+.sol-box img{display:block;height:auto;margin-top:6px}
+#vSol img{max-width:100%}
+.pass-chip.sol{background:var(--accent-weak);color:var(--accent-text)}
+.sol-cont{align-items:flex-start}
+.sol-cont .p-col{display:block}
+.sol-lab{display:flex;align-items:baseline;gap:8px;margin:2px 0 6px;padding-bottom:4px;border-bottom:1px solid #bbb;font-size:13px;color:#000}
+.sol-lab b{font-size:14px}
+.sol-lab span{font-weight:700}
+.sol-lab i{margin-left:auto;font-style:normal;font-size:9.5px;color:#888}
+.sol-img{display:block;margin-bottom:10px;max-width:100%;height:auto}

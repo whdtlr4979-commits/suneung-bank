@@ -324,10 +324,10 @@ function renderQ(){
        <div class="s-btns"><button class="btn btn-secondary" data-nav="-1" ${s.i ? '' : 'disabled'}>${icon('left')}이전</button>
        ${last ? '' : `<button class="btn btn-secondary" data-nav="1">다음${icon('right')}</button>`}
        <button class="btn btn-primary grow" data-act="submit">제출하기 <span class="muted-inv">${done}/${n}</span></button></div>`
-    : `<div class="s-btns">${checked ? `<button class="btn btn-secondary" data-act="viewq">${icon('expand')}문항 크게</button><button class="btn btn-primary grow" data-nav="1">${last ? '결과 보기' : '다음 문제'}${icon('right')}</button>`
+    : `<div class="s-btns">${checked ? `${A().hasSol(q) ? `<button class="btn btn-secondary" data-act="sol">${solOn ? '해설 접기' : '해설 보기'}</button>` : ''}<button class="btn btn-secondary" data-act="viewq">${icon('expand')}문항 크게</button><button class="btn btn-primary grow" data-nav="1">${last ? '결과 보기' : '다음 문제'}${icon('right')}</button>`
       : `<button class="btn btn-ghost grow" data-act="reveal">모르겠어요 · 정답 보기</button>`}</div>`;
   const prev = s.i > 0 ? A().byId.get(s.ids[s.i - 1]) : null, samePass = prev && q.p >= 0 && prev.p === q.p;
-  $('#sBody').innerHTML = `<div class="s-stage"><div class="paper">${A().passHTML(q, samePass)}<img src="${imgSrc(q)}" alt="${esc(qTitle(q))} 문제"${A().PS ? ` style="width:${A().pct(q.w)}"` : ''}></div></div>
+  $('#sBody').innerHTML = `<div class="s-stage"><div class="paper">${A().passHTML(q, samePass)}<img src="${imgSrc(q)}" alt="${esc(qTitle(q))} 문제"${A().PS ? ` style="width:${A().pct(q.w)}"` : ''}>${checked && solOn ? `<div class="sol-box">${A().solHTML(q)}</div>` : ''}</div></div>
     <aside class="s-panel">${meta}<div class="v-label">${sa ? '답 (단답형)' : '답 고르기'}</div>${choices}${feedback}${nav}
     <div class="kbd-hint hide-sm">${sa ? '<kbd>Enter</kbd> 채점' : '<kbd>1</kbd>~<kbd>5</kbd> 답 고르기'} ${timed(s) ? '<kbd>←</kbd><kbd>→</kbd> 이동' : '<kbd>Enter</kbd> 다음'} <kbd>Esc</kbd> 나가기</div></aside>`;
   $('.s-stage').scrollTop = 0;
@@ -345,7 +345,9 @@ function record(q, v){
   S.myAns[q.id] = v; S.status[q.id] = A().isRight(q, v) ? 'o' : 'x';
   A().markDay(1); A().refreshCard(q.id);
 }
+let solOn = false;                 // 풀이 화면에서 해설 펼침 (문항을 넘기면 접혀요)
 function move(d){
+  solOn = false;
   const s = sess(), n = s.ids.length;
   if (!timed(s) && d > 0 && s.i === n - 1) return finish();
   s.i = Math.max(0, Math.min(n - 1, s.i + d)); A().save(); renderQ();
@@ -396,6 +398,7 @@ $('#sBody').addEventListener('click', e => {
   const nv = e.target.closest('[data-nav]'); if (nv) return move(+nv.dataset.nav);
   const a = e.target.closest('[data-act]');
   if (a && a.dataset.act === 'reveal') { const s = sess(), q = curQ(); s.revealed[q.id] = 1; st().status[q.id] = 'r'; A().markDay(1); A().refreshCard(q.id); A().save(); return renderQ(); }
+  if (a && a.dataset.act === 'sol') { solOn = !solOn; renderQ(); if (solOn) setTimeout(() => { const b = $('.s-stage .sol-box'); if (b) b.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 50); return; }
   if (a && a.dataset.act === 'viewq') return A().openViewer(sess().i, sess().ids.map(id => A().byId.get(id)));
   if (a && a.dataset.act === 'submit') {
     const s = sess(), left = s.ids.length - Object.keys(s.answers).length;
