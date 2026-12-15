@@ -1,0 +1,18 @@
+{
+  "id": "./student.html",
+  "name": "기출각 · 기출 풀다 보면, 1등급 각",
+  "short_name": "기출각",
+  "description": "수능 · 모의평가 · 학력평가 기출을 풀고 바로 채점하는 학습 앱",
+  "lang": "ko",
+  "start_url": "./student.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {"src": "img/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "img/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "img/app/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

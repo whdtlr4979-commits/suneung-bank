@@ -6,5 +6,7 @@ s = (root / 'index.html').read_text(encoding='utf-8')
 assert "/*ROLE*/'teacher'" in s
 s = s.replace("/*ROLE*/'teacher'", "/*ROLE*/'student'", 1)
 s = s.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<!-- 자동 생성 파일: index.html을 고친 뒤 tools/make_student.py로 다시 만드세요 -->', 1)
+assert 'href="manifest.webmanifest"' in s
+s = s.replace('href="manifest.webmanifest"', 'href="manifest-student.webmanifest"', 1)
 (root / 'student.html').write_text(s, encoding='utf-8')
 print('student.html 만들었어요')

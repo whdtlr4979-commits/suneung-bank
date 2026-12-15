@@ -8,11 +8,17 @@
 <meta name="description" content="기출각: 수능 · 모의평가 국어 · 영어 · 수학 기출과 통합사회 · 통합과학 고1 학력평가 · 예시문항을 연도 · 단원 · 배점으로 찾아 풀고, 원하는 문항으로 시험지를 만드는 비영리 학습 사이트">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/svg+xml" href="img/logo.svg">
-<link rel="apple-touch-icon" href="img/logo.svg">
+<link rel="apple-touch-icon" href="img/app/apple-180.png">
+<link rel="manifest" href="manifest-student.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="기출각">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta property="og:title" content="기출각">
 <meta property="og:description" content="기출 풀다 보면, 1등급 각 · 수능 · 모의평가 국어 · 영어 · 수학 기출">
 <link rel="stylesheet" href="fonts/wanted-sans/WantedSansVariable.css">
 <script src="js/inapp.js"></script>
+<script src="js/pwa.js"></script>
 <script>
 /* 과목 고르기: ?s=kor | eng | math | soc(통합사회) | sci(통합과학)  (예전 공유 링크 #set= · #quiz= 는 수학) */
 (function(){
@@ -95,6 +101,7 @@
       <button data-tab="share" class="t-only">학생용 링크</button>
     </nav>
     <div class="appbar-actions">
+      <button class="install-btn" data-install hidden type="button" aria-label="앱으로 설치하기"><svg class="ic"><use href="#i-download"/></svg><span>앱 설치</span></button>
       <button id="themeBtn" class="icon-btn" aria-label="밝은 화면/어두운 화면 바꾸기"><svg class="ic"><use href="#i-moon"/></svg></button>
       <button class="cart-btn t-only" data-tab="builder" aria-label="담은 문항으로 시험지 만들기">
         <svg class="ic"><use href="#i-doc"/></svg><span>시험지</span><b class="count" data-basket-count>0</b>
@@ -145,6 +152,7 @@
       </a>
     </div>
     <button class="land-theme" id="landTheme" type="button" aria-label="밝은 화면/어두운 화면 바꾸기"><svg class="ic"><use href="#i-moon"/></svg></button>
+    <button class="land-install" data-install hidden type="button"><svg class="ic"><use href="#i-download"/></svg>앱으로 설치하기<small>홈 화면에서 바로 열 수 있어요</small></button>
     <p class="land-foot">문항 · 정답 출처: 한국교육과정평가원, 시도교육청 · 비영리 학습용</p>
   </div>
 </section>
