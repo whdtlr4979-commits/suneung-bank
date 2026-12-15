@@ -5,7 +5,7 @@
 <!-- 자동 생성 파일: index.html을 고친 뒤 tools/make_student.py로 다시 만드세요 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>기출각 · 기출 풀다 보면, 1등급 각</title>
-<meta name="description" content="기출각: 수능 · 모의평가 국어 · 영어 · 수학 기출을 연도 · 단원 · 배점으로 찾아 풀고, 원하는 문항으로 시험지를 만드는 비영리 학습 사이트">
+<meta name="description" content="기출각: 수능 · 모의평가 국어 · 영어 · 수학 기출과 통합사회 · 통합과학 예시문항을 연도 · 단원 · 배점으로 찾아 풀고, 원하는 문항으로 시험지를 만드는 비영리 학습 사이트">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/svg+xml" href="img/logo.svg">
 <link rel="apple-touch-icon" href="img/logo.svg">
@@ -14,10 +14,10 @@
 <link rel="stylesheet" href="fonts/wanted-sans/WantedSansVariable.css">
 <script src="js/inapp.js"></script>
 <script>
-/* 과목 고르기: ?s=kor | ?s=math  (예전 공유 링크 #set= · #quiz= 는 수학) */
+/* 과목 고르기: ?s=kor | eng | math | soc(통합사회) | sci(통합과학)  (예전 공유 링크 #set= · #quiz= 는 수학) */
 (function(){
   var s = new URLSearchParams(location.search).get('s');
-  if (s !== 'kor' && s !== 'math' && s !== 'eng') s = /^#(set|quiz)=/.test(location.hash) ? 'math' : '';
+  if (['kor', 'eng', 'math', 'soc', 'sci'].indexOf(s) < 0) s = /^#(set|quiz)=/.test(location.hash) ? 'math' : '';
   window.SUBJ = s;
   /* 이 파일은 교사용(기본 주소)이에요. student.html은 tools/make_student.py로 만든 학생용 사본이에요 */
   var role = /*ROLE*/'student';
@@ -129,6 +129,18 @@
         <span class="lc-ic" aria-hidden="true">∫</span>
         <span class="lc-t"><b>수학</b><span>수능 · 모의평가 · 3월 학력평가</span></span>
         <span class="lc-n" data-count="math"></span>
+        <svg class="ic lc-go"><use href="#i-right"/></svg>
+      </a>
+      <a class="land-card soc" href="?s=soc">
+        <span class="lc-ic" aria-hidden="true">사</span>
+        <span class="lc-t"><b>통합사회</b><span>2028학년도 수능 예시문항</span></span>
+        <span class="lc-n" data-count="soc"></span>
+        <svg class="ic lc-go"><use href="#i-right"/></svg>
+      </a>
+      <a class="land-card sci" href="?s=sci">
+        <span class="lc-ic" aria-hidden="true">과</span>
+        <span class="lc-t"><b>통합과학</b><span>2028학년도 수능 예시문항</span></span>
+        <span class="lc-n" data-count="sci"></span>
         <svg class="ic lc-go"><use href="#i-right"/></svg>
       </a>
     </div>
@@ -494,7 +506,7 @@
             <a class="btn btn-secondary grow" id="vDown" download><svg class="ic"><use href="#i-download"/></svg>이미지</a>
           </div>
         </div>
-        <div class="v-block">
+        <div class="v-block v-answer">
           <div class="v-label row between"><span>답 확인</span><span class="row gap8"><button class="link hidden" id="vSolBtn">해설 보기</button><button class="link" id="vReveal">정답 보기</button></span></div>
           <div class="choice-row" id="vChoices">
             <button data-c="1" aria-label="1번">①</button><button data-c="2" aria-label="2번">②</button><button data-c="3" aria-label="3번">③</button><button data-c="4" aria-label="4번">④</button><button data-c="5" aria-label="5번">⑤</button>

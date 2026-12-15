@@ -926,3 +926,22 @@ html[data-role="teacher"] .s-only{display:none!important}
 .sol-lab span{font-weight:700}
 .sol-lab i{margin-left:auto;font-style:normal;font-size:9.5px;color:#888}
 .sol-img{display:block;margin-bottom:10px;max-width:100%;height:auto}
+
+/* ===== 통합사회 · 통합과학 ===== */
+.land-card.soc .lc-ic{background:#f3edff;color:#7c4dde}
+.land-card.sci .lc-ic{background:#e8f6fb;color:#0b8fb8}
+:root[data-theme="dark"] .land-card.soc .lc-ic{background:#2b2342;color:#b49bff}
+:root[data-theme="dark"] .land-card.sci .lc-ic{background:#14303a;color:#4cc8ee}
+html[data-subj="soc"] .subj-chip{background:#f3edff;color:#6b3fcc}
+html[data-subj="sci"] .subj-chip{background:#e8f6fb;color:#0a7da1}
+:root[data-theme="dark"][data-subj="soc"] .subj-chip{background:#2b2342;color:#b49bff}
+:root[data-theme="dark"][data-subj="sci"] .subj-chip{background:#14303a;color:#4cc8ee}
+html[data-subj="soc"] [data-subj="math"],html[data-subj="sci"] [data-subj="math"]{display:none!important}
+/* 배점 1.5 · 2 · 2.5점은 낮음 · 중간 · 높음 색으로 */
+.tag-s1\.5{background:var(--s2-weak);color:var(--s2)}
+html[data-subj="soc"] .tag-s2,html[data-subj="sci"] .tag-s2{background:var(--s3-weak);color:var(--s3)}
+.tag-s2\.5{background:var(--s4-weak);color:var(--s4)}
+/* 정답 자료가 없는 문항 · 과목 */
+.v-answer.no-ans #vChoices,.v-answer.no-ans #vSA,.v-answer.no-ans #vReveal{display:none!important}
+#tab-study.no-ans>:not(.page-head):not(#studyTop){display:none!important}
+#tab-study.no-ans .streak{display:none}

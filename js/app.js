@@ -1,11 +1,12 @@
 (function(){
 'use strict';
 const D = window.QB;
-const SUB = D.subject || 'math', KOR = SUB === 'kor', ENG = SUB === 'eng';
+const SUB = D.subject || 'math', KOR = SUB === 'kor', ENG = SUB === 'eng', MATH = SUB === 'math';
+const TAM = SUB === 'soc' || SUB === 'sci';    // 통합사회 · 통합과학 (2028학년도 수능부터)
 const PS = KOR || ENG;                     // 지문(공통 지시문)이 있는 과목
 /* 기본 주소(index.html)는 교사용, student.html은 학생용이에요 */
 const TEACHER = document.documentElement.getAttribute('data-role') === 'teacher';
-const SUBJ_NAME = {kor:'국어', eng:'영어', math:'수학'}[SUB];
+const SUBJ_NAME = {kor:'국어', eng:'영어', math:'수학', soc:'통합사회', sci:'통합과학'}[SUB];
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,12 +16,13 @@ const nf = n => n.toLocaleString('ko-KR');
 
 /* ---------------- data ---------------- */
 const EXAM_NAME = D.exams;                 // 수능, 6월 모평, 9월 모평, 3월 학평
-const EXAM_SHORT = ['수능','6월','9월','3월'];
-const EXAM_FULL = ['수능','6월 모의평가','9월 모의평가','3월 학력평가'];
-const EXAM_ORDER = [3,1,2,0];              // 한 해 안의 시행 순서: 3월 → 6월 → 9월 → 수능
-const IS_KICE = e => e <= 2;               // 0~2: 한국교육과정평가원, 3: 시도교육청
+const EXAM_SHORT = ['수능','6월','9월','3월','예시'];
+const EXAM_FULL = ['수능','6월 모의평가','9월 모의평가','3월 학력평가','수능 예시문항'];
+const EXAM_ORDER = [3,1,2,0,4];            // 한 해 안의 시행 순서: 3월 → 6월 → 9월 → 수능
+const IS_KICE = e => e <= 2 || e === 4;    // 0~2 · 4(예시문항): 한국교육과정평가원, 3: 시도교육청
 /* 학년도: 평가원 시험은 시행년도+1, 3월 학력평가는 시행년도와 같아요 (예: 2013년 3월 = 2013학년도 3월 학력평가) */
-const hakOf = q => IS_KICE(q.exam) ? q.year + 1 : q.year;
+/* 예시문항: 2025년 3월에 공개한 2028학년도 수능 예시문항이라 year(공개 연도) + 3 */
+const hakOf = q => q.exam === 4 ? q.year + 3 : IS_KICE(q.exam) ? q.year + 1 : q.year;
 const Q = D.rows.map((r,i) => ({
   i, id:r[0], exam:r[1], year:r[2], type:r[3], num:r[4], score:r[5], unit:r[6],
   w:r[7], h:r[8], nb:[r[9],r[10],r[11],r[12]], text:r[13], ans:r[14], p: r[15] === undefined ? -1 : r[15]
@@ -46,7 +48,7 @@ const YEARS = [...new Set(Q.map(q => q.year))].sort((a,b) => a-b);
 const Y0 = YEARS[0], Y1 = YEARS[YEARS.length-1];
 const MAXW = Math.max(...Q.map(q => q.w), ...P.flatMap(p => p.segs.map(s => s.w)));
 const UNITS = D.units;
-const UNIT_GROUPS = PS ? D.groups.map(([name, us]) => ({name, units: us.map(u => UNITS.indexOf(u))})) : [
+const UNIT_GROUPS = D.groups ? D.groups.map(([name, us]) => ({name, units: us.map(u => UNITS.indexOf(u))})) : [
   ['지수 · 로그', ['지수와로그','지수함수와로그함수']],
   ['삼각함수', ['삼각함수']],
   ['수열', ['수열']],
@@ -72,18 +74,18 @@ const UNIT_LABEL = {
 const unitName = u => UNIT_LABEL[UNITS[u]] || UNITS[u];
 const unitShort = u => unitName(u).replace(/ \(.+\)$/, '');
 const groupOfUnit = u => UNIT_GROUPS.findIndex(g => g.units.includes(u));
-const TYPE_GROUPS = ENG ? [['2014년 이후', [2]], ['2013년', [0,1]]]
+const TYPE_GROUPS = TAM ? [['', [0]]] : ENG ? [['2014년 이후', [2]], ['2013년', [0,1]]]
   : KOR ? [['2021년 이후', [3,4,5]], ['2016–2020년', [2]], ['2013–2015년', [0,1]]]
   : [['2021년 이후', [4,5,6,7]], ['2016–2020년', [2,3]], ['2013–2015년', [0,1]]];
-const TYPE_NAME = ENG ? ['영어 A형','영어 B형','영어'] : KOR ? ['국어 A형','국어 B형','국어','공통','화법과 작문','언어와 매체']
+const TYPE_NAME = TAM ? D.types : ENG ? ['영어 A형','영어 B형','영어'] : KOR ? ['국어 A형','국어 B형','국어','공통','화법과 작문','언어와 매체']
   : ['수학 A형','수학 B형','가형','나형','공통','확률과 통계','미적분','기하'];
-const isShort = q => !PS && (q.year <= 2020 ? q.num >= 22 : (q.type === 4 ? q.num >= 16 : q.num >= 29));
-const imgSrc = q => PS ? `img/${SUB}/${q.year}/${q.id}.png` : `img/${q.year}/${q.id}.png`;
-const SCORES = PS ? [2,3] : [2,3,4], TOP = SCORES[SCORES.length - 1];
-const MAXNUM = PS ? 45 : 30;
+const isShort = q => MATH && (q.year <= 2020 ? q.num >= 22 : (q.type === 4 ? q.num >= 16 : q.num >= 29));
+const imgSrc = q => MATH ? `img/${q.year}/${q.id}.png` : `img/${SUB}/${q.year}/${q.id}.png`;
+const SCORES = D.scores || (PS ? [2,3] : [2,3,4]), TOP = SCORES[SCORES.length - 1];
+const MAXNUM = D.maxnum || (PS ? 45 : 30);
 /* 영어 듣기: 2014학년도(2013년 시행) A·B형은 1~22번, 그 뒤는 1~17번. 음성은 없어요 */
 const isListen = q => ENG && q.num <= (q.year === 2013 ? 22 : 17);
-const NUM_PRESETS = ENG ? [['전체',1,45],['듣기 1–17번',1,17],['읽기 18–45번',18,45],['장문 41–45번',41,45]] : KOR ? [['전체',1,45],['1–17번',1,17],['18–34번',18,34],['35–45번',35,45]] : [['전체',1,30],['1–10번',1,10],['11–20번',11,20],['21–30번',21,30]];
+const NUM_PRESETS = TAM ? [['전체',1,25],['1–10번',1,10],['11–20번',11,20],['21–25번',21,25]] : ENG ? [['전체',1,45],['듣기 1–17번',1,17],['읽기 18–45번',18,45],['장문 41–45번',41,45]] : KOR ? [['전체',1,45],['1–17번',1,17],['18–34번',18,34],['35–45번',35,45]] : [['전체',1,30],['1–10번',1,10],['11–20번',11,20],['21–30번',21,30]];
 /* 지문 그림 (보기 창 · 풀이 화면) */
 const pct = w => (w / MAXW * 100).toFixed(2) + '%';
 function passHTML(q, collapsed){
@@ -96,12 +98,14 @@ function passHTML(q, collapsed){
 }
 const CIRCLED = ['①','②','③','④','⑤'];
 /* 복수 정답(예: [4,5])도 맞게 채점해요 */
-const isRight = (q, v) => v !== undefined && (Array.isArray(q.ans) ? q.ans.includes(v) : v === q.ans);
-const ansText = q => Array.isArray(q.ans) ? q.ans.map(a => CIRCLED[a - 1]).join(', ') : isShort(q) ? String(q.ans) : CIRCLED[q.ans - 1];
+/* 정답 자료가 아직 없는 문항(ans 0)은 채점하지 않아요 */
+const hasAns = q => !!q.ans;
+const isRight = (q, v) => v !== undefined && hasAns(q) && (Array.isArray(q.ans) ? q.ans.includes(v) : v === q.ans);
+const ansText = q => !hasAns(q) ? '미공개' : Array.isArray(q.ans) ? q.ans.map(a => CIRCLED[a - 1]).join(', ') : isShort(q) ? String(q.ans) : CIRCLED[q.ans - 1];
 
 /* ---------------- storage ---------------- */
-const KEY = PS ? `qbank.${SUB}.v1` : 'qbank.v1';
-const DEF_SETTINGS = {style:'csat', title:'실전 모의고사 문제지', sub:'', time:'', area: SUBJ_NAME + ' 모의고사', cols:'2', perCol: PS ? '0' : '2', gap: PS ? 's' : 'm', renum:true, labels:!PS, source:true, name:true, key:true, keyAns:true};
+const KEY = MATH ? 'qbank.v1' : `qbank.${SUB}.v1`;
+const DEF_SETTINGS = {style:'csat', title:'실전 모의고사 문제지', sub:'', time:'', area: SUBJ_NAME + ' 모의고사', cols:'2', perCol: PS || TAM ? '0' : '2', gap: PS ? 's' : 'm', renum:true, labels:MATH, source:true, name:true, key:true, keyAns:true};
 let S = {basket:[], fav:{}, status:{}, notes:{}, myAns:{}, sets:[], settings:{...DEF_SETTINGS}, prefs:{}};
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e) {}
 S.settings = Object.assign({...DEF_SETTINGS}, S.settings || {});
@@ -117,7 +121,7 @@ function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { l
 const yearMode = () => S.prefs.yearMode || 'exam';
 const yLabel = y => yearMode() === 'hak' ? `${y+1}학년도` : `${y}년`;
 const yShort = y => yearMode() === 'hak' ? `${y+1}학년도` : `${y}`;
-const qTitle = q => `${yShort(q.year)} ${EXAM_SHORT[q.exam]} ${q.num}번`;
+const qTitle = q => q.exam === 4 ? `${hakOf(q)} 예시 ${q.num}번` : `${yShort(q.year)} ${EXAM_SHORT[q.exam]} ${q.num}번`;
 const qSub = q => q.type >= 4 ? TYPE_NAME[q.type] : TYPE_NAME[q.type];
 const srcSheet = q => `${hakOf(q)}학년도 ${EXAM_FULL[q.exam]} ${TYPE_NAME[q.type]} ${q.num}번`;
 
@@ -453,7 +457,7 @@ function closeViewer(){ $('#viewer').classList.add('hidden'); vIdx = -1; documen
 function renderViewer(){
   const q = vList[vIdx]; if (!q) return;
   $('#vCount').textContent = `${nf(vIdx + 1)} / ${nf(vList.length)}`;
-  $('#vEyebrow').textContent = IS_KICE(q.exam) ? `${q.year}년 시행 · ${q.year + 1}학년도` : (q.year === 2020 ? '2020년 4월 시행(코로나로 연기) · 시도교육청 주관' : `${q.year}년 3월 시행 · 시도교육청 주관`);
+  $('#vEyebrow').textContent = q.exam === 4 ? `${q.year}년 3월 공개 · ${hakOf(q)}학년도 · 한국교육과정평가원` : IS_KICE(q.exam) ? `${q.year}년 시행 · ${q.year + 1}학년도` : (q.year === 2020 ? '2020년 4월 시행(코로나로 연기) · 시도교육청 주관' : `${q.year}년 3월 시행 · 시도교육청 주관`);
   $('#vTitle').textContent = `${EXAM_FULL[q.exam]} ${TYPE_NAME[q.type]} ${q.num}번`;
   $('#vTags').innerHTML = `<span class="tag tag-s${q.score}">${q.score}점</span><span class="tag tag-gray">${esc(unitName(q.unit))}</span>${isListen(q) ? '<span class="tag tag-gray">음성 없음</span>' : ''}${PS ? (passOf(q) && !isListen(q) ? `<span class="tag tag-gray">지문 [${passOf(q).a}～${passOf(q).b}]</span>` : '') : `<span class="tag tag-gray">${isShort(q) ? '단답형' : '5지선다형'}</span>`}`;
   $('#vPass').innerHTML = passHTML(q);
@@ -487,6 +491,9 @@ $('#vFav').onclick = () => toggleFav(vList[vIdx].id);
 /* 답 확인 · 정답 보기 */
 const revealed = new Set();
 function renderAnswer(q){
+  const noAns = !hasAns(q);
+  $('.v-answer').classList.toggle('no-ans', noAns);
+  if (noAns) { $('#vResult').className = 'v-result info'; $('#vResult').innerHTML = '이 문항은 아직 정답 자료가 없어 채점할 수 없어요'; return; }
   const sa = isShort(q), mine = S.myAns[q.id];
   $('#vChoices').classList.toggle('hidden', sa);
   $('#vSA').classList.toggle('hidden', !sa);
@@ -509,7 +516,7 @@ function renderAnswer(q){
   $('#vReveal').textContent = shown ? (mine !== undefined ? '다시 풀기' : '정답 숨기기') : '정답 보기';
 }
 function answer(n){
-  const q = vList[vIdx]; if (!q || !Number.isFinite(n)) return;
+  const q = vList[vIdx]; if (!q || !Number.isFinite(n) || !hasAns(q)) return;
   S.myAns[q.id] = n;
   S.status[q.id] = isRight(q, n) ? 'o' : 'x';
   markDay(1); save(); renderViewer(); refreshCard(q.id);
@@ -567,11 +574,11 @@ function renderBuilder(){
   const qs = basketQs();
   setBTab(bTab);
   const total = qs.reduce((a,q) => a + q.score, 0);
-  const n = [2,3,4].map(s => qs.filter(q => q.score === s).length);
+  const n = SCORES.map(s => qs.filter(q => q.score === s).length);
   const pages = qs.length ? layoutPages(qs, S.settings).pages.length : 0;
   $('#bDesc').textContent = qs.length ? `${qs.length}문항 · 총 ${total}점으로 A4 시험지를 만들어요.` : '담은 문항으로 A4 시험지를 만들어 인쇄하거나 PDF로 저장해요.';
   $('#bSum').innerHTML = qs.length ? `<div><span>문항</span><b>${qs.length}</b></div><div><span>총점</span><b>${total}</b></div><div><span>문제 쪽수</span><b>${pages}</b></div>
-    <div class="bar3" title="2점 ${n[0]} · 3점 ${n[1]} · 4점 ${n[2]}">${n.map((c,i) => c ? `<i style="width:${c/qs.length*100}%;background:var(--s${i+2})"></i>` : '').join('')}</div>` : '';
+    <div class="bar3" title="${SCORES.map((s,i) => `${s}점 ${n[i]}`).join(' · ')}">${n.map((c,i) => c ? `<i style="width:${c/qs.length*100}%;background:var(--s${i+2})"></i>` : '').join('')}</div>` : '';
   $('#bSum').classList.toggle('hidden', !qs.length);
   $('#bListTools').classList.toggle('hidden', !qs.length);
   $('#bEmpty').classList.toggle('hidden', qs.length > 0);
@@ -629,10 +636,13 @@ function scopeText(){
 function renderAuto(){
   const pool = Q.filter(q => test(q, 'score') && !S.basket.includes(q.id));
   $('#autoScope').innerHTML = `<div class="k"><span>뽑을 범위</span><button class="link" data-tab="browse">조건 바꾸기 ${icon('right')}</button></div><div class="v">${esc(scopeText())} · 뽑을 수 있는 문항 ${nf(pool.length)}개</div>`;
-  const a = [2,3,4].map(s => +$('#a' + s).value || 0);
-  const pts = a[0]*2 + a[1]*3 + a[2]*4, cnt = a[0] + a[1] + a[2];
+  const a = SCORES.map((s, i) => +$('#as' + i).value || 0);
+  const pts = SCORES.reduce((t, s, i) => t + a[i] * s, 0), cnt = a.reduce((t, v) => t + v, 0);
   $('#autoTotal').innerHTML = `모두 <b>${cnt}문항 · ${pts}점</b>`;
 }
+/* 배점별 문항 수 (과목마다 배점이 달라요: 국어 · 영어 2 · 3점, 수학 2 · 3 · 4점, 통합사회 · 통합과학 1.5 · 2 · 2.5점) */
+const AUTO_DEF = TAM ? [8, 9, 8] : [3, 10, 7];
+$('.steppers').innerHTML = SCORES.map((s, i) => `<div class="stepper" data-s="${s}"><span class="tag tag-s${s}">${s}점</span><button class="icon-btn sm" data-d="-1" aria-label="${s}점 줄이기">${icon('minus')}</button><input id="as${i}" type="number" min="0" max="40" value="${AUTO_DEF[i]}" aria-label="${s}점 문항 수"><button class="icon-btn sm" data-d="1" aria-label="${s}점 늘리기">${icon('plus')}</button></div>`).join('');
 $$('.stepper').forEach(st => st.addEventListener('click', e => {
   const b = e.target.closest('[data-d]'); if (!b) return;
   const inp = st.querySelector('input'); inp.value = Math.max(0, Math.min(40, (+inp.value || 0) + +b.dataset.d)); renderAuto();
@@ -640,10 +650,9 @@ $$('.stepper').forEach(st => st.addEventListener('click', e => {
 $$('.stepper input').forEach(i => i.addEventListener('input', renderAuto));
 $('#autoBtn').onclick = () => {
   const pool = Q.filter(q => test(q, 'score') && !S.basket.includes(q.id));
-  const want = {2:+$('#a2').value||0, 3:+$('#a3').value||0, 4:+$('#a4').value||0};
   const spread = $('#aSpread').checked, picked = [], short = [];
-  [2,3,4].forEach(s => {
-    const n = want[s]; if (!n) return;
+  SCORES.forEach((s, i) => {
+    const n = +$('#as' + i).value || 0; if (!n) return;
     const cand = shuffle(pool.filter(q => q.score === s));
     if (spread) {
       const by = new Map(); cand.forEach(q => { if (!by.has(q.unit)) by.set(q.unit, []); by.get(q.unit).push(q); });
@@ -704,7 +713,7 @@ function layoutPages(qs, st){
   const colW = cols === 2 ? (innerW - G.colGap) / 2 : innerW;
   const k0 = Math.min(colW / MAXW, cols === 2 ? 1 : 0.62);
   const srcH = st.source ? 16 : 0, per = PS ? 0 : (+st.perCol || 0), gap = GAPS[st.gap] || 70;
-  const useLabels = !PS && G.csat && st.labels;
+  const useLabels = MATH && G.csat && st.labels;
   const pages = []; let page = null, col = 0, used = 0;
   const colH = () => PH - G.padT - G.padB - G.foot - (pages.length === 1 ? G.head1 : G.headN);
   const newPage = () => { page = {cols: Array.from({length: cols}, () => [])}; pages.push(page); col = 0; used = 0; };
@@ -958,7 +967,7 @@ $('#savedSets').addEventListener('click', e => {
   if (d && confirm('저장한 시험지를 삭제할까요?')) { S.sets.splice(+d.dataset.d, 1); save(); renderSaved(); }
 });
 const enc = id => { const [y,e,t,n] = id.split('-'); return `${y.slice(2)}${e}${t}${n}`; };
-const dec = s => { const m = s.match(/^(\d\d)([S693])([a-zA-Z]+)(\d\d)$/); return m ? `20${m[1]}-${m[2]}-${m[3]}-${m[4]}` : null; };
+const dec = s => { const m = s.match(/^(\d\d)([S693X])([a-zA-Z]+)(\d\d)$/); return m ? `20${m[1]}-${m[2]}-${m[3]}-${m[4]}` : null; };
 $('#quizLink').onclick = async () => {
   if (!S.basket.length) return toast('담은 문항이 없어요');
   const t = (S.settings.style === 'csat' ? S.settings.area : S.settings.title) || '';
@@ -1041,7 +1050,8 @@ function renderStats(){
     ['문항', nf(pool.length), '개', `시험지 ${papers}회분`],
     ['가장 많이 나온 단원', top[0] ? UNIT_GROUPS[top[0][0]].name : '-', '', top[0] ? `${top[0][1]}문항 · ${Math.round(top[0][1]/pool.length*100)}%` : ''],
     ['그다음', top[1] ? UNIT_GROUPS[top[1][0]].name : '-', '', top[1] ? `${top[1][1]}문항 · ${Math.round(top[1][1]/pool.length*100)}%` : ''],
-    ['최근 3년 최다 단원', rtop ? UNIT_GROUPS[rtop[0]].name : '-', '', rtop ? `${Y1-2}–${Y1}년 ${rtop[1]}문항` : ''],
+    Y0 === Y1 ? ['총점', nf(pool.reduce((a, q) => a + q.score, 0)), '점', SCORES.map(sc => `${sc}점 ${pool.filter(q => q.score === sc).length}`).join(' · ')]
+      : ['최근 3년 최다 단원', rtop ? UNIT_GROUPS[rtop[0]].name : '-', '', rtop ? `${Y1-2}–${Y1}년 ${rtop[1]}문항` : ''],
   ].map(([k,v,u,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${esc(v)}${u ? `<small>${u}</small>` : ''}</div><div class="s">${esc(s)}</div></div>`).join('');
 }
 
@@ -1105,14 +1115,14 @@ function markDay(n){ S.days = S.days || {}; const k = dayKey(); S.days[k] = (S.d
 window.QBAPP = {
   get S(){ return S; }, Q, byId, D, UNIT_GROUPS, TYPE_NAME, EXAM_FULL, EXAM_SHORT, IS_KICE, EXAM_ORDER,
   KOR, ENG, PS, TEACHER, isListen, SUB, SUBJ_NAME, P, passOf, passHTML, pct, SCORES, YEARS,
-  imgSrc, isShort, ansText, isRight, solHTML, hasSol: q => !!SOL[q.id], unitName, unitShort, groupOfUnit, qTitle, srcSheet, hakOf,
+  imgSrc, isShort, ansText, isRight, hasAns, TAM, MATH, solHTML, hasSol: q => !!SOL[q.id], unitName, unitShort, groupOfUnit, qTitle, srcSheet, hakOf,
   icon, esc, nf, toast, save, showTab, openViewer, refreshCard, enc, shuffle, dayKey, markDay,
   setBasket(ids){ S.basket = ids.slice(); basketChanged(); changed(); },
 };
 
 /* ================= 홈 (과목 대시보드) ================= */
-const PERIOD = `${Y0}–${Y1}년`;
-const EXAMS_TXT = PS ? '수능 · 6월 · 9월 모의평가' : '수능 · 6월 · 9월 모의평가 · 3월 학력평가';
+const PERIOD = Y0 === Y1 ? `${Y0}년` : `${Y0}–${Y1}년`;
+const EXAMS_TXT = TAM ? '2028학년도 수능 예시문항' : PS ? '수능 · 6월 · 9월 모의평가' : '수능 · 6월 · 9월 모의평가 · 3월 학력평가';
 /* ================= 학생용 링크 (교사용) ================= */
 const siteDir = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 const STUDENT_PAGE = 'student.html';
@@ -1153,14 +1163,17 @@ document.title = `기출각 ${SUBJ_NAME} · 기출 풀다 보면, 1등급 각`;
 $('#subjName').textContent = SUBJ_NAME;
 // 학생용 화면에서 로고 · 과목 바꾸기를 누르면 학생용 첫 화면으로 가요
 if (!TEACHER) { $('.brand').href = STUDENT_PAGE; $('#subjChip').href = STUDENT_PAGE; }
-$('#browseDesc').textContent = `${PERIOD} ${EXAMS_TXT} ${SUBJ_NAME}`;
-$('#q').placeholder = ENG ? '문제 속 낱말로 검색해 보세요  예) 빈칸, 요지, climate' : KOR ? '문제 · 지문 속 낱말로 검색해 보세요  예) 화자, 서술자, 음운' : '문제 속 낱말로 검색해 보세요  예) 정규분포, 넓이, 수직선';
+$('#browseDesc').textContent = TAM ? `${EXAMS_TXT} ${SUBJ_NAME}` : `${PERIOD} ${EXAMS_TXT} ${SUBJ_NAME}`;
+$('#q').placeholder = SUB === 'soc' ? '문제 속 낱말로 검색해 보세요  예) 기본권, 도시화, 정의' : SUB === 'sci' ? '문제 속 낱말로 검색해 보세요  예) 전자기 유도, 산화, 생태계' : ENG ? '문제 속 낱말로 검색해 보세요  예) 빈칸, 요지, climate' : KOR ? '문제 · 지문 속 낱말로 검색해 보세요  예) 화자, 서술자, 음운' : '문제 속 낱말로 검색해 보세요  예) 정규분포, 넓이, 수직선';
 $('#stTop').textContent = TOP + '점';
-$('#footSrc').textContent = ENG
+$('#footSrc').textContent = TAM
+  ? `문항 출처: 한국교육과정평가원 2028학년도 대학수학능력시험 예시문항(2025년 3월 공개) ${SUBJ_NAME} 문제지. 정답 자료를 아직 넣지 않아 채점은 준비 중이에요. 문항의 저작권은 한국교육과정평가원에 있어요.`
+  : ENG
   ? `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(${PERIOD} 시행) 영어 영역 문제지와 정답표. 듣기 음성은 넣지 않았어요(한국교육과정평가원 누리집에서 들을 수 있어요). 문항의 저작권은 한국교육과정평가원에 있어요.`
   : KOR
   ? `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(${PERIOD} 시행) 국어 영역 문제지와 정답표. 문항의 저작권은 한국교육과정평가원에 있어요.`
   : `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(2013–2026년 시행), 시도교육청 3월 전국연합학력평가(2013–2026년 시행) 문제지와 정답표. 해설 출처: EBS 수능 · 모의평가 정답 및 풀이, 시도교육청 3월 학력평가 해설(EBSi 제공) — 2013–2026년 시행분(2020년 수능, 2022년 9월 제외). 문항과 해설의 저작권은 각 기관에 있어요.`;
+if (TAM) { $('[data-sec="type"]').classList.add('hidden'); $('#stExam').classList.add('hidden'); }
 if (ENG) {
   $('[data-sec="unit"] .fsec-head span').textContent = '문항 유형';
   $('[data-sec="type"] .fsec-head span').textContent = 'A · B형';

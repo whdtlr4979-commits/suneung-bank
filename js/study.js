@@ -114,6 +114,17 @@ window.receiveQuiz = (ids, title) => { incoming = {ids, title}; };
 
 window.renderStudy = function(){
   const { esc, icon, nf, byId } = A(), S = st();
+  /* 정답 자료가 아직 없는 과목(통합사회 · 통합과학 예시문항)은 채점 풀이를 열지 않아요 */
+  const noAns = !A().Q.some(A().hasAns);
+  $('#tab-study').classList.toggle('no-ans', noAns);
+  if (noAns) {
+    $('#streak').innerHTML = '';
+    $('#studyTop').innerHTML = `<div class="banner">
+      <div class="b-ic">${icon('book')}</div>
+      <div class="b-txt"><b>${esc(A().SUBJ_NAME)}${(A().SUBJ_NAME.charCodeAt(A().SUBJ_NAME.length - 1) - 0xAC00) % 28 ? '은' : '는'} 아직 문제 보기만 할 수 있어요</b><span>2028학년도 수능 예시문항 ${nf(A().Q.length)}문항만 있고, 정답 자료가 아직 없어 채점하며 푸는 공부하기는 준비 중이에요.</span></div>
+      <div class="b-act"><button class="btn btn-primary" data-tab="browse">문제 보러 가기</button></div></div>`;
+    return;
+  }
   const sk = streak();
   $('#streak').innerHTML = `<span class="flame${sk ? ' on' : ''}">${icon('flame')}</span><b>${sk}</b>일 연속`;
   $('#streak').title = sk ? `${sk}일 연속으로 문제를 풀었어요` : '오늘 한 문제를 풀면 연속 기록이 시작돼요';
