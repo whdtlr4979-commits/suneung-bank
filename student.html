@@ -5,7 +5,7 @@
 <!-- 자동 생성 파일: index.html을 고친 뒤 tools/make_student.py로 다시 만드세요 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>기출각 · 기출 풀다 보면, 1등급 각</title>
-<meta name="description" content="기출각: 수능 · 모의평가 국어 · 영어 · 수학 기출과 통합사회 · 통합과학 예시문항을 연도 · 단원 · 배점으로 찾아 풀고, 원하는 문항으로 시험지를 만드는 비영리 학습 사이트">
+<meta name="description" content="기출각: 수능 · 모의평가 국어 · 영어 · 수학 기출과 통합사회 · 통합과학 고1 학력평가 · 예시문항을 연도 · 단원 · 배점으로 찾아 풀고, 원하는 문항으로 시험지를 만드는 비영리 학습 사이트">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/svg+xml" href="img/logo.svg">
 <link rel="apple-touch-icon" href="img/logo.svg">
@@ -133,13 +133,13 @@
       </a>
       <a class="land-card soc" href="?s=soc">
         <span class="lc-ic" aria-hidden="true">사</span>
-        <span class="lc-t"><b>통합사회</b><span>2028학년도 수능 예시문항</span></span>
+        <span class="lc-t"><b>통합사회</b><span>고1 학력평가 · 2028 수능 예시문항</span></span>
         <span class="lc-n" data-count="soc"></span>
         <svg class="ic lc-go"><use href="#i-right"/></svg>
       </a>
       <a class="land-card sci" href="?s=sci">
         <span class="lc-ic" aria-hidden="true">과</span>
-        <span class="lc-t"><b>통합과학</b><span>2028학년도 수능 예시문항</span></span>
+        <span class="lc-t"><b>통합과학</b><span>고1 학력평가 · 2028 수능 예시문항</span></span>
         <span class="lc-n" data-count="sci"></span>
         <svg class="ic lc-go"><use href="#i-right"/></svg>
       </a>
@@ -383,7 +383,7 @@
           <label class="switch-row"><span>성명 칸</span><input type="checkbox" class="switch" id="sName"></label>
           <label class="switch-row"><span>마지막 쪽에 문항 정보표</span><input type="checkbox" class="switch" id="sKey"></label>
           <label class="switch-row" data-only="key"><span>정보표에 정답 넣기</span><input type="checkbox" class="switch" id="sKeyAns"></label>
-          <label class="switch-row" data-subj="math"><span>마지막에 해설 넣기 <small class="muted">(해설이 있는 문항만)</small></span><input type="checkbox" class="switch" id="sSol"></label>
+          <label class="switch-row" data-subj="sol"><span>마지막에 해설 넣기 <small class="muted">(해설이 있는 문항만)</small></span><input type="checkbox" class="switch" id="sSol"></label>
         </div>
         <p class="help">인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 저장돼요. 용지는 A4, ‘배경 그래픽’은 켜 주세요.</p>
       </div>
@@ -553,7 +553,7 @@
 (function(){
   var s = window.SUBJ;
   if (!s) { document.write('<script src="js/landing.js"><\/script>'); return; }
-  ['js/' + (s === 'math' ? 'data.js' : 'data-' + s + '.js')].concat(s === 'math' ? ['js/sol-math.js'] : []).concat(['js/render.js', 'js/vendor/qrcode.min.js', 'js/study.js', 'js/app.js']).forEach(function(f){
+  ['js/' + (s === 'math' ? 'data.js' : 'data-' + s + '.js')].concat(s === 'math' || s === 'soc' || s === 'sci' ? ['js/sol-' + s + '.js'] : []).concat(['js/render.js', 'js/vendor/qrcode.min.js', 'js/study.js', 'js/app.js']).forEach(function(f){
     document.write('<script src="' + f + '"><\/script>');
   });
 })();

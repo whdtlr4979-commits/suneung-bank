@@ -945,3 +945,4 @@ html[data-subj="soc"] .tag-s2,html[data-subj="sci"] .tag-s2{background:var(--s3-
 .v-answer.no-ans #vChoices,.v-answer.no-ans #vSA,.v-answer.no-ans #vReveal{display:none!important}
 #tab-study.no-ans>:not(.page-head):not(#studyTop){display:none!important}
 #tab-study.no-ans .streak{display:none}
+html[data-subj="kor"] [data-subj="sol"],html[data-subj="eng"] [data-subj="sol"]{display:none!important}

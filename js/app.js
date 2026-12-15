@@ -16,9 +16,9 @@ const nf = n => n.toLocaleString('ko-KR');
 
 /* ---------------- data ---------------- */
 const EXAM_NAME = D.exams;                 // 수능, 6월 모평, 9월 모평, 3월 학평
-const EXAM_SHORT = ['수능','6월','9월','3월','예시'];
-const EXAM_FULL = ['수능','6월 모의평가','9월 모의평가','3월 학력평가','수능 예시문항'];
-const EXAM_ORDER = [3,1,2,0,4];            // 한 해 안의 시행 순서: 3월 → 6월 → 9월 → 수능
+const EXAM_SHORT = ['수능','6월','9월','3월','예시','6월','9월','10월'];
+const EXAM_FULL = ['수능','6월 모의평가','9월 모의평가','3월 학력평가','수능 예시문항','고1 6월 학력평가','고1 9월 학력평가','고1 10월 학력평가'];
+const EXAM_ORDER = [3,1,2,0,4,1.5,2.5,2.8];            // 한 해 안의 시행 순서: 3월 → 6월 → 9월 → 수능
 const IS_KICE = e => e <= 2 || e === 4;    // 0~2 · 4(예시문항): 한국교육과정평가원, 3: 시도교육청
 /* 학년도: 평가원 시험은 시행년도+1, 3월 학력평가는 시행년도와 같아요 (예: 2013년 3월 = 2013학년도 3월 학력평가) */
 /* 예시문항: 2025년 3월에 공개한 2028학년도 수능 예시문항이라 year(공개 연도) + 3 */
@@ -32,9 +32,9 @@ const P = (D.passages || []).map((r,i) => ({i, id:r[0], year:+r[0].slice(0,4), a
 const passOf = q => q && q.p >= 0 ? P[q.p] : null;
 /* 수학 해설 (js/sol-math.js): id → [출처, 조각 그림들] */
 const SOL = window.QBSOL || {};
-const SOL_SRC = ['EBS 수능 · 모의평가 정답 및 풀이', '시도교육청 · EBSi 3월 학력평가 해설'];
+const SOL_SRC = ['EBS 수능 · 모의평가 정답 및 풀이', '시도교육청 · EBSi 3월 학력평가 해설', '시도교육청 · EBSi 고1 학력평가 정답 및 해설'];
 const solOf = q => q && SOL[q.id] ? {src: SOL[q.id][0], segs: SOL[q.id][1].map(([f,w,h]) => ({f,w,h}))} : null;
-const solSrc = (q, s) => `img/sol/${q.year}/${s.f}`;
+const solSrc = (q, s) => MATH ? `img/sol/${q.year}/${s.f}` : `img/sol/${SUB}/${q.year}/${s.f}`;
 const SOLW = Math.max(1, ...Object.values(SOL).flatMap(v => v[1].map(s => s[1])));
 function solHTML(q){
   const s = solOf(q); if (!s) return '';
@@ -118,7 +118,7 @@ let saveTimer;
 function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }, 150); }
 
 /* ---------------- labels ---------------- */
-const yearMode = () => S.prefs.yearMode || 'exam';
+const yearMode = () => TAM ? 'exam' : (S.prefs.yearMode || 'exam');   // 통합사회·과학은 학평 중심이라 시행년도로만
 const yLabel = y => yearMode() === 'hak' ? `${y+1}학년도` : `${y}년`;
 const yShort = y => yearMode() === 'hak' ? `${y+1}학년도` : `${y}`;
 const qTitle = q => q.exam === 4 ? `${hakOf(q)} 예시 ${q.num}번` : `${yShort(q.year)} ${EXAM_SHORT[q.exam]} ${q.num}번`;
@@ -457,7 +457,7 @@ function closeViewer(){ $('#viewer').classList.add('hidden'); vIdx = -1; documen
 function renderViewer(){
   const q = vList[vIdx]; if (!q) return;
   $('#vCount').textContent = `${nf(vIdx + 1)} / ${nf(vList.length)}`;
-  $('#vEyebrow').textContent = q.exam === 4 ? `${q.year}년 3월 공개 · ${hakOf(q)}학년도 · 한국교육과정평가원` : IS_KICE(q.exam) ? `${q.year}년 시행 · ${q.year + 1}학년도` : (q.year === 2020 ? '2020년 4월 시행(코로나로 연기) · 시도교육청 주관' : `${q.year}년 3월 시행 · 시도교육청 주관`);
+  $('#vEyebrow').textContent = q.exam === 4 ? `${q.year}년 3월 공개 · ${hakOf(q)}학년도 · 한국교육과정평가원` : IS_KICE(q.exam) ? `${q.year}년 시행 · ${q.year + 1}학년도` : q.exam >= 5 ? `${q.year}년 ${EXAM_SHORT[q.exam]} 시행 · 고1 · 시도교육청 주관` : (q.year === 2020 ? '2020년 4월 시행(코로나로 연기) · 시도교육청 주관' : `${q.year}년 3월 시행 · 시도교육청 주관`);
   $('#vTitle').textContent = `${EXAM_FULL[q.exam]} ${TYPE_NAME[q.type]} ${q.num}번`;
   $('#vTags').innerHTML = `<span class="tag tag-s${q.score}">${q.score}점</span><span class="tag tag-gray">${esc(unitName(q.unit))}</span>${isListen(q) ? '<span class="tag tag-gray">음성 없음</span>' : ''}${PS ? (passOf(q) && !isListen(q) ? `<span class="tag tag-gray">지문 [${passOf(q).a}～${passOf(q).b}]</span>` : '') : `<span class="tag tag-gray">${isShort(q) ? '단답형' : '5지선다형'}</span>`}`;
   $('#vPass').innerHTML = passHTML(q);
@@ -967,7 +967,7 @@ $('#savedSets').addEventListener('click', e => {
   if (d && confirm('저장한 시험지를 삭제할까요?')) { S.sets.splice(+d.dataset.d, 1); save(); renderSaved(); }
 });
 const enc = id => { const [y,e,t,n] = id.split('-'); return `${y.slice(2)}${e}${t}${n}`; };
-const dec = s => { const m = s.match(/^(\d\d)([S693X])([a-zA-Z]+)(\d\d)$/); return m ? `20${m[1]}-${m[2]}-${m[3]}-${m[4]}` : null; };
+const dec = s => { const m = s.match(/^(\d\d)([S693XJPO])([a-zA-Z]+)(\d\d)$/); return m ? `20${m[1]}-${m[2]}-${m[3]}-${m[4]}` : null; };
 $('#quizLink').onclick = async () => {
   if (!S.basket.length) return toast('담은 문항이 없어요');
   const t = (S.settings.style === 'csat' ? S.settings.area : S.settings.title) || '';
@@ -1044,14 +1044,14 @@ function renderStats(){
   const gc = new Map(); pool.forEach(q => { const gi = groupOfUnit(q.unit); gc.set(gi, (gc.get(gi)||0) + 1); });
   const top = [...gc].sort((a,b) => b[1] - a[1]);
   const papers = new Set(pool.map(q => q.year + '-' + q.exam + '-' + (PS ? (KOR && q.type >= 3 ? 'n' : q.type) : (q.type < 4 ? q.type : 'n')))).size;
-  const recent = pool.filter(q => q.year >= Y1 - 2); const rc = new Map(); recent.forEach(q => { const gi = groupOfUnit(q.unit); rc.set(gi, (rc.get(gi)||0) + 1); });
+  const RY = TAM ? Y1 : Y1 - 2, recent = pool.filter(q => q.year >= RY); const rc = new Map(); recent.forEach(q => { const gi = groupOfUnit(q.unit); rc.set(gi, (rc.get(gi)||0) + 1); });
   const rtop = [...rc].sort((a,b) => b[1] - a[1])[0];
   $('#statCards').innerHTML = [
     ['문항', nf(pool.length), '개', `시험지 ${papers}회분`],
     ['가장 많이 나온 단원', top[0] ? UNIT_GROUPS[top[0][0]].name : '-', '', top[0] ? `${top[0][1]}문항 · ${Math.round(top[0][1]/pool.length*100)}%` : ''],
     ['그다음', top[1] ? UNIT_GROUPS[top[1][0]].name : '-', '', top[1] ? `${top[1][1]}문항 · ${Math.round(top[1][1]/pool.length*100)}%` : ''],
     Y0 === Y1 ? ['총점', nf(pool.reduce((a, q) => a + q.score, 0)), '점', SCORES.map(sc => `${sc}점 ${pool.filter(q => q.score === sc).length}`).join(' · ')]
-      : ['최근 3년 최다 단원', rtop ? UNIT_GROUPS[rtop[0]].name : '-', '', rtop ? `${Y1-2}–${Y1}년 ${rtop[1]}문항` : ''],
+      : [TAM ? `${Y1}년 최다 단원` : '최근 3년 최다 단원', rtop ? UNIT_GROUPS[rtop[0]].name : '-', '', rtop ? `${RY === Y1 ? Y1 : `${RY}–${Y1}`}년 ${rtop[1]}문항` : ''],
   ].map(([k,v,u,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${esc(v)}${u ? `<small>${u}</small>` : ''}</div><div class="s">${esc(s)}</div></div>`).join('');
 }
 
@@ -1122,7 +1122,7 @@ window.QBAPP = {
 
 /* ================= 홈 (과목 대시보드) ================= */
 const PERIOD = Y0 === Y1 ? `${Y0}년` : `${Y0}–${Y1}년`;
-const EXAMS_TXT = TAM ? '2028학년도 수능 예시문항' : PS ? '수능 · 6월 · 9월 모의평가' : '수능 · 6월 · 9월 모의평가 · 3월 학력평가';
+const EXAMS_TXT = TAM ? '고1 6 · 9 · 10월 학력평가 · 2028 수능 예시문항' : PS ? '수능 · 6월 · 9월 모의평가' : '수능 · 6월 · 9월 모의평가 · 3월 학력평가';
 /* ================= 학생용 링크 (교사용) ================= */
 const siteDir = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 const STUDENT_PAGE = 'student.html';
@@ -1167,13 +1167,13 @@ $('#browseDesc').textContent = TAM ? `${EXAMS_TXT} ${SUBJ_NAME}` : `${PERIOD} ${
 $('#q').placeholder = SUB === 'soc' ? '문제 속 낱말로 검색해 보세요  예) 기본권, 도시화, 정의' : SUB === 'sci' ? '문제 속 낱말로 검색해 보세요  예) 전자기 유도, 산화, 생태계' : ENG ? '문제 속 낱말로 검색해 보세요  예) 빈칸, 요지, climate' : KOR ? '문제 · 지문 속 낱말로 검색해 보세요  예) 화자, 서술자, 음운' : '문제 속 낱말로 검색해 보세요  예) 정규분포, 넓이, 수직선';
 $('#stTop').textContent = TOP + '점';
 $('#footSrc').textContent = TAM
-  ? `문항 출처: 한국교육과정평가원 2028학년도 대학수학능력시험 예시문항(2025년 3월 공개) ${SUBJ_NAME} 문제지. 정답 자료를 아직 넣지 않아 채점은 준비 중이에요. 문항의 저작권은 한국교육과정평가원에 있어요.`
+  ? `문항 · 정답 · 해설 출처: 시도교육청 고1 전국연합학력평가(2025–2026년 6 · 9 · 10월 시행) ${SUBJ_NAME} 문제지와 정답 및 해설(EBSi 제공). 한국교육과정평가원 2028학년도 대학수학능력시험 예시문항(2025년 3월 공개) ${SUBJ_NAME} 문제지 — 예시문항은 정답이 공개되지 않아 채점하지 않아요. 문항과 해설의 저작권은 각 기관에 있어요.`
   : ENG
   ? `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(${PERIOD} 시행) 영어 영역 문제지와 정답표. 듣기 음성은 넣지 않았어요(한국교육과정평가원 누리집에서 들을 수 있어요). 문항의 저작권은 한국교육과정평가원에 있어요.`
   : KOR
   ? `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(${PERIOD} 시행) 국어 영역 문제지와 정답표. 문항의 저작권은 한국교육과정평가원에 있어요.`
   : `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(2013–2026년 시행), 시도교육청 3월 전국연합학력평가(2013–2026년 시행) 문제지와 정답표. 해설 출처: EBS 수능 · 모의평가 정답 및 풀이, 시도교육청 3월 학력평가 해설(EBSi 제공) — 2013–2026년 시행분(2020년 수능, 2022년 9월 제외). 문항과 해설의 저작권은 각 기관에 있어요.`;
-if (TAM) { $('[data-sec="type"]').classList.add('hidden'); $('#stExam').classList.add('hidden'); }
+if (TAM) { $('[data-sec="type"]').classList.add('hidden'); $('#stExam').classList.add('hidden'); $('#yearMode').classList.add('hidden'); }
 if (ENG) {
   $('[data-sec="unit"] .fsec-head span').textContent = '문항 유형';
   $('[data-sec="type"] .fsec-head span').textContent = 'A · B형';

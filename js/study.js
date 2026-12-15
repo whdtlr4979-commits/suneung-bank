@@ -14,7 +14,7 @@ function st(){
   S.days = S.days || {}; S.history = S.history || [];
   const pp = S.prefs.prac || {};
   S.prefs.prac = {groups: pp.groups || [], scores: pp.scores || [], fresh: !!pp.fresh};   // 무작위 연습: 단원 · 배점 · 안 푼 문제만
-  S.prefs.mock = Object.assign(A().ENG ? {scope: 'new'} : A().KOR ? {elective: 5, scope: 'new'} : {elective: 6, scope: 'kice'}, S.prefs.mock || {});
+  S.prefs.mock = Object.assign(A().TAM ? {scope: 'all'} : A().ENG ? {scope: 'new'} : A().KOR ? {elective: 5, scope: 'new'} : {elective: 6, scope: 'kice'}, S.prefs.mock || {});
   return S;
 }
 function streak(){
@@ -28,8 +28,8 @@ const isElective = q => q.type >= 5;
 
 /* ---------- 문제 고르기 ---------- */
 function dailyQ(){
-  const { Q, KOR, ENG } = A();
-  const pool = ENG ? Q.filter(q => !A().isListen(q)) : KOR ? Q.filter(q => q.year >= 2016) : Q.filter(q => q.year >= 2021 && q.type === 4 && q.score >= 3);
+  const { Q, KOR, ENG, TAM } = A();
+  const pool = TAM ? Q.filter(A().hasAns) : ENG ? Q.filter(q => !A().isListen(q)) : KOR ? Q.filter(q => q.year >= 2016) : Q.filter(q => q.year >= 2021 && q.type === 4 && q.score >= 3);
   return pool[hash('daily-' + A().dayKey()) % pool.length];
 }
 const PRACTICE_COUNT = 10;
@@ -37,6 +37,7 @@ function practicePool(p){
   const { Q } = A(), S = st();
   return Q.filter(q => {
     if (A().isListen(q)) return false;                 // 영어 듣기는 음성이 없어 빼요
+    if (!A().hasAns(q)) return false;                  // 정답이 없는 예시문항은 채점할 수 없어 빼요
     if (p.groups.length && !p.groups.includes(A().groupOfUnit(q.unit))) return false;
     if (p.scores.length && !p.scores.includes(q.score)) return false;
     if (p.fresh && (S.myAns[q.id] !== undefined || S.status[q.id])) return false;
@@ -185,7 +186,11 @@ window.renderStudy = function(){
 
   // 실전 모의고사
   const m = S.prefs.mock;
-  if (A().ENG) $('#examCard').innerHTML = `<div class="card-head"><span class="eyebrow">${icon('clock')}실전 모의고사</span></div>
+  if (A().TAM) $('#examCard').innerHTML = `<div class="card-head"><span class="eyebrow">${icon('clock')}실전 모의고사</span></div>
+    <p class="muted small mb12">고1 전국연합학력평가 ${esc(A().SUBJ_NAME)} 한 회분(25문항)을 무작위로 골라 그대로 풀어요. 2028학년도 수능과 같은 25문항 · 50점 체제예요.</p>
+    <ul class="exam-facts"><li>${icon('clock')}30분 · 시간이 끝나면 자동으로 제출돼요</li><li>${icon('check')}25문항 · 50점 만점으로 채점</li><li>${icon('repeat')}풀 때마다 다른 회차가 나와요</li></ul>
+    <div class="card-foot"><span></span><button class="btn btn-primary btn-lg" data-act="m-start">${icon('play')}시험 시작</button></div>`;
+  else if (A().ENG) $('#examCard').innerHTML = `<div class="card-head"><span class="eyebrow">${icon('clock')}실전 모의고사</span></div>
     <p class="muted small mb12">실제 수능 · 모의평가 영어 한 회분의 읽기 문항(18~45번)을 그대로 풀어요. 듣기는 음성이 없어 빼고, 시간은 읽기에 맞춰 45분이에요.</p>
     <div class="opt"><div class="opt-k">출제 범위</div><div class="seg seg-full"><button data-act="m-scope" data-v="new" class="${m.scope === 'new' ? 'on' : ''}">2015학년도 이후</button><button data-act="m-scope" data-v="all" class="${m.scope === 'all' ? 'on' : ''}">A · B형 포함 전체</button></div></div>
     <ul class="exam-facts"><li>${icon('clock')}45분 · 시간이 끝나면 자동으로 제출돼요</li><li>${icon('check')}읽기 28문항 · 맞힌 배점으로 채점</li><li>${icon('repeat')}풀 때마다 다른 회차가 나와요</li></ul>
@@ -204,7 +209,7 @@ window.renderStudy = function(){
     <div class="card-foot"><span></span><button class="btn btn-primary btn-lg" data-act="m-start">${icon('play')}시험 시작</button></div>`;
 
   // 오답 · 약한 단원
-  const review = Object.entries(S.status).filter(([id, v]) => (v === 'x' || v === 'r') && byId.has(id)).map(([id]) => id);
+  const review = Object.entries(S.status).filter(([id, v]) => (v === 'x' || v === 'r') && byId.has(id) && A().hasAns(byId.get(id))).map(([id]) => id);
   const weak = weakGroups();
   $('#reviewCard').innerHTML = `<div class="card-head"><span class="eyebrow">${icon('repeat')}복습</span></div>
     <div class="review-main">
@@ -243,6 +248,12 @@ document.addEventListener('click', e => {
       return start('practice', '무작위 연습', qs);
     }
     case 'm-start': {
+      if (A().TAM) {
+        const papers = [...new Set(A().Q.filter(A().hasAns).map(q => q.year + '-' + q.exam))];
+        const [y, ex] = papers[Math.floor(Math.random() * papers.length)].split('-').map(Number);
+        const qs = A().Q.filter(q => q.year === y && q.exam === ex).sort((a, b) => a.num - b.num);
+        return start('exam', `실전 모의고사 · ${y}년 ${A().EXAM_FULL[ex]}`, qs, 30 * 60);
+      }
       if (A().ENG) {
         const papers = [...new Set(A().Q.filter(q => m.scope === 'all' || q.year >= 2014).map(q => q.year + '-' + q.exam + '-' + q.type))];
         const [y, ex, t] = papers[Math.floor(Math.random() * papers.length)].split('-').map(Number);
@@ -261,14 +272,15 @@ document.addEventListener('click', e => {
     case 'daily': return start('daily', '오늘의 문제', [dailyQ()]);
     case 'review': {
       const ids = Object.entries(S.status).filter(([, s]) => s === 'x' || s === 'r').map(([id]) => id);
-      return start('review', '오답 다시 풀기', groupByPassage(A().shuffle(ids.map(id => A().byId.get(id)).filter(Boolean)).slice(0, 20)));
+      return start('review', '오답 다시 풀기', groupByPassage(A().shuffle(ids.map(id => A().byId.get(id)).filter(q => q && A().hasAns(q))).slice(0, 20)));
     }
     case 'weak': {
-      const k = +v, pool = A().Q.filter(q => A().groupOfUnit(q.unit) === k && S.status[q.id] !== 'o');
+      const k = +v, pool = A().Q.filter(q => A().groupOfUnit(q.unit) === k && S.status[q.id] !== 'o' && A().hasAns(q));
       return start('weak', `약한 단원 · ${A().UNIT_GROUPS[k].name}`, A().PS ? pickSets(pool, 10) : A().shuffle(pool.slice()).slice(0, 10));
     }
     case 'inc-practice': case 'inc-exam': {
-      const qs = incoming.ids.map(id => A().byId.get(id)).filter(Boolean), t = incoming.title || '선생님이 보낸 문제';
+      const qs = incoming.ids.map(id => A().byId.get(id)).filter(q => q && A().hasAns(q)), t = incoming.title || '선생님이 보낸 문제';
+      if (!qs.length) return A().toast('정답이 공개되지 않은 문항이라 채점하며 풀 수 없어요 · 문제찾기에서 볼 수 있어요');
       incoming = null;
       return act === 'inc-exam' ? start('shared', t, qs, Math.max(10, Math.round(qs.length * 3.3)) * 60) : start('shared', t, qs);
     }
