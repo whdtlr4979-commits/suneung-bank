@@ -1,7 +1,7 @@
 /* 기출각 서비스 워커: 앱 설치(홈 화면에 추가)와 한 번 본 화면 · 문항을 인터넷 없이도 열 수 있게 해요.
    - 화면 · 스크립트 · 데이터: 항상 새로 받아 오고, 인터넷이 끊겼을 때만 저장본을 써요 (업데이트가 바로 보여요)
    - 문항 · 해설 이미지 · 글꼴: 저장본을 먼저 보여 주고 뒤에서 새로 받아 둬요 */
-const V = 'v1';
+const V = 'v2';
 const CORE = 'qb-core-' + V, MEDIA = 'qb-media-' + V, MAX_MEDIA = 2500;
 
 self.addEventListener('install', e => {

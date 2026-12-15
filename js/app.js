@@ -16,9 +16,10 @@ const nf = n => n.toLocaleString('ko-KR');
 
 /* ---------------- data ---------------- */
 const EXAM_NAME = D.exams;                 // 수능, 6월 모평, 9월 모평, 3월 학평
-const EXAM_SHORT = ['수능','6월','9월','3월','예시','6월','9월','10월'];
-const EXAM_FULL = ['수능','6월 모의평가','9월 모의평가','3월 학력평가','수능 예시문항','고1 6월 학력평가','고1 9월 학력평가','고1 10월 학력평가'];
-const EXAM_ORDER = [3,1,2,0,4,1.5,2.5,2.8];            // 한 해 안의 시행 순서: 3월 → 6월 → 9월 → 수능
+const EXAM_SHORT = ['수능','6월','9월','3월','예시','고1 6월','고1 9월','고1 10월','고2 3월','고2 6월','고2 9월','고2 10월'];
+const HAK_MON = {5: 6, 6: 9, 7: 10, 8: 3, 9: 6, 10: 9, 11: 10};   // 고1 · 고2 학력평가: 시행 달
+const EXAM_FULL = ['수능','6월 모의평가','9월 모의평가','3월 학력평가','수능 예시문항','고1 6월 학력평가','고1 9월 학력평가','고1 10월 학력평가','고2 3월 학력평가','고2 6월 학력평가','고2 9월 학력평가','고2 10월 학력평가'];
+const EXAM_ORDER = [3,1,2,0,4,1.5,2.5,2.8,0.6,1.6,2.6,2.9];            // 한 해 안의 시행 순서: 3월 → 6월 → 9월 → 수능
 const IS_KICE = e => e <= 2 || e === 4;    // 0~2 · 4(예시문항): 한국교육과정평가원, 3: 시도교육청
 /* 학년도: 평가원 시험은 시행년도+1, 3월 학력평가는 시행년도와 같아요 (예: 2013년 3월 = 2013학년도 3월 학력평가) */
 /* 예시문항: 2025년 3월에 공개한 2028학년도 수능 예시문항이라 year(공개 연도) + 3 */
@@ -457,7 +458,7 @@ function closeViewer(){ $('#viewer').classList.add('hidden'); vIdx = -1; documen
 function renderViewer(){
   const q = vList[vIdx]; if (!q) return;
   $('#vCount').textContent = `${nf(vIdx + 1)} / ${nf(vList.length)}`;
-  $('#vEyebrow').textContent = q.exam === 4 ? `${q.year}년 3월 공개 · ${hakOf(q)}학년도 · 한국교육과정평가원` : IS_KICE(q.exam) ? `${q.year}년 시행 · ${q.year + 1}학년도` : q.exam >= 5 ? `${q.year}년 ${EXAM_SHORT[q.exam]} 시행 · 고1 · 시도교육청 주관` : (q.year === 2020 ? '2020년 4월 시행(코로나로 연기) · 시도교육청 주관' : `${q.year}년 3월 시행 · 시도교육청 주관`);
+  $('#vEyebrow').textContent = q.exam === 4 ? `${q.year}년 3월 공개 · ${hakOf(q)}학년도 · 한국교육과정평가원` : IS_KICE(q.exam) ? `${q.year}년 시행 · ${q.year + 1}학년도` : q.exam >= 5 ? `${q.year}년 ${HAK_MON[q.exam]}월 시행 · 고${q.exam >= 8 ? 2 : 1} · 시도교육청 주관` : (q.year === 2020 ? '2020년 4월 시행(코로나로 연기) · 시도교육청 주관' : `${q.year}년 3월 시행 · 시도교육청 주관`);
   $('#vTitle').textContent = `${EXAM_FULL[q.exam]} ${TYPE_NAME[q.type]} ${q.num}번`;
   $('#vTags').innerHTML = `<span class="tag tag-s${q.score}">${q.score}점</span><span class="tag tag-gray">${esc(unitName(q.unit))}</span>${isListen(q) ? '<span class="tag tag-gray">음성 없음</span>' : ''}${PS ? (passOf(q) && !isListen(q) ? `<span class="tag tag-gray">지문 [${passOf(q).a}～${passOf(q).b}]</span>` : '') : `<span class="tag tag-gray">${isShort(q) ? '단답형' : '5지선다형'}</span>`}`;
   $('#vPass').innerHTML = passHTML(q);
@@ -967,7 +968,7 @@ $('#savedSets').addEventListener('click', e => {
   if (d && confirm('저장한 시험지를 삭제할까요?')) { S.sets.splice(+d.dataset.d, 1); save(); renderSaved(); }
 });
 const enc = id => { const [y,e,t,n] = id.split('-'); return `${y.slice(2)}${e}${t}${n}`; };
-const dec = s => { const m = s.match(/^(\d\d)([S693XJPO])([a-zA-Z]+)(\d\d)$/); return m ? `20${m[1]}-${m[2]}-${m[3]}-${m[4]}` : null; };
+const dec = s => { const m = s.match(/^(\d\d)([S693XJPOTUVW])([a-zA-Z]+)(\d\d)$/); return m ? `20${m[1]}-${m[2]}-${m[3]}-${m[4]}` : null; };
 $('#quizLink').onclick = async () => {
   if (!S.basket.length) return toast('담은 문항이 없어요');
   const t = (S.settings.style === 'csat' ? S.settings.area : S.settings.title) || '';
@@ -1122,7 +1123,7 @@ window.QBAPP = {
 
 /* ================= 홈 (과목 대시보드) ================= */
 const PERIOD = Y0 === Y1 ? `${Y0}년` : `${Y0}–${Y1}년`;
-const EXAMS_TXT = TAM ? '고1 6 · 9 · 10월 학력평가 · 2028 수능 예시문항' : PS ? '수능 · 6월 · 9월 모의평가' : '수능 · 6월 · 9월 모의평가 · 3월 학력평가';
+const EXAMS_TXT = TAM ? '고1 · 고2 학력평가 · 2028 수능 예시문항' : PS ? '수능 · 6월 · 9월 모의평가' : '수능 · 6월 · 9월 모의평가 · 3월 학력평가';
 /* ================= 학생용 링크 (교사용) ================= */
 const siteDir = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 const STUDENT_PAGE = 'student.html';
@@ -1167,7 +1168,7 @@ $('#browseDesc').textContent = TAM ? `${EXAMS_TXT} ${SUBJ_NAME}` : `${PERIOD} ${
 $('#q').placeholder = SUB === 'soc' ? '문제 속 낱말로 검색해 보세요  예) 기본권, 도시화, 정의' : SUB === 'sci' ? '문제 속 낱말로 검색해 보세요  예) 전자기 유도, 산화, 생태계' : ENG ? '문제 속 낱말로 검색해 보세요  예) 빈칸, 요지, climate' : KOR ? '문제 · 지문 속 낱말로 검색해 보세요  예) 화자, 서술자, 음운' : '문제 속 낱말로 검색해 보세요  예) 정규분포, 넓이, 수직선';
 $('#stTop').textContent = TOP + '점';
 $('#footSrc').textContent = TAM
-  ? `문항 · 정답 · 해설 출처: 시도교육청 고1 전국연합학력평가(2025–2026년 6 · 9 · 10월 시행) ${SUBJ_NAME} 문제지와 정답 및 해설(EBSi 제공). 한국교육과정평가원 2028학년도 대학수학능력시험 예시문항(2025년 3월 공개) ${SUBJ_NAME} 문제지 — 예시문항은 정답이 공개되지 않아 채점하지 않아요. 문항과 해설의 저작권은 각 기관에 있어요.`
+  ? `문항 · 정답 · 해설 출처: 시도교육청 전국연합학력평가 고1(2025–2026년 6 · 9 · 10월 시행) · 고2(2026년 3 · 6 · 9 · 10월 시행) ${SUBJ_NAME} 문제지와 정답 및 해설(EBSi 제공). 한국교육과정평가원 2028학년도 대학수학능력시험 예시문항(2025년 3월 공개) ${SUBJ_NAME} 문제지 — 예시문항은 정답이 공개되지 않아 채점하지 않아요. 문항과 해설의 저작권은 각 기관에 있어요.`
   : ENG
   ? `문항 · 정답 출처: 한국교육과정평가원 대학수학능력시험 및 6월 · 9월 모의평가(${PERIOD} 시행) 영어 영역 문제지와 정답표. 듣기 음성은 넣지 않았어요(한국교육과정평가원 누리집에서 들을 수 있어요). 문항의 저작권은 한국교육과정평가원에 있어요.`
   : KOR

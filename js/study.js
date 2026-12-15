@@ -187,7 +187,8 @@ window.renderStudy = function(){
   // 실전 모의고사
   const m = S.prefs.mock;
   if (A().TAM) $('#examCard').innerHTML = `<div class="card-head"><span class="eyebrow">${icon('clock')}실전 모의고사</span></div>
-    <p class="muted small mb12">고1 전국연합학력평가 ${esc(A().SUBJ_NAME)} 한 회분(25문항)을 무작위로 골라 그대로 풀어요. 2028학년도 수능과 같은 25문항 · 50점 체제예요.</p>
+    <p class="muted small mb12">전국연합학력평가 ${esc(A().SUBJ_NAME)} 한 회분(25문항)을 무작위로 골라 그대로 풀어요. 2028학년도 수능과 같은 25문항 · 50점 체제예요.</p>
+    <div class="opt"><div class="opt-k">학년</div><div class="seg seg-full">${[['all', '고1 · 고2 전체'], ['g1', '고1'], ['g2', '고2']].map(([v, l]) => `<button data-act="m-scope" data-v="${v}" class="${(m.scope || 'all') === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <ul class="exam-facts"><li>${icon('clock')}30분 · 시간이 끝나면 자동으로 제출돼요</li><li>${icon('check')}25문항 · 50점 만점으로 채점</li><li>${icon('repeat')}풀 때마다 다른 회차가 나와요</li></ul>
     <div class="card-foot"><span></span><button class="btn btn-primary btn-lg" data-act="m-start">${icon('play')}시험 시작</button></div>`;
   else if (A().ENG) $('#examCard').innerHTML = `<div class="card-head"><span class="eyebrow">${icon('clock')}실전 모의고사</span></div>
@@ -249,7 +250,9 @@ document.addEventListener('click', e => {
     }
     case 'm-start': {
       if (A().TAM) {
-        const papers = [...new Set(A().Q.filter(A().hasAns).map(q => q.year + '-' + q.exam))];
+        const g = q => q.exam >= 8 ? 'g2' : 'g1';
+        let papers = [...new Set(A().Q.filter(q => A().hasAns(q) && (m.scope === 'g1' || m.scope === 'g2' ? g(q) === m.scope : true)).map(q => q.year + '-' + q.exam))];
+        if (!papers.length) papers = [...new Set(A().Q.filter(A().hasAns).map(q => q.year + '-' + q.exam))];
         const [y, ex] = papers[Math.floor(Math.random() * papers.length)].split('-').map(Number);
         const qs = A().Q.filter(q => q.year === y && q.exam === ex).sort((a, b) => a.num - b.num);
         return start('exam', `실전 모의고사 · ${y}년 ${A().EXAM_FULL[ex]}`, qs, 30 * 60);
